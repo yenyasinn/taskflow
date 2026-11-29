@@ -1,84 +1,86 @@
 ---
 name: "init"
-description: "Настроить проект для taskflow: изучить репозиторий и создать .claude/taskflow.json (трекер, ветки, команды тестов и линтеров) и .claude/taskflow.md (правила проекта для агентов планирования, ревью и тестов)."
+description: "Set up a project for taskflow: study the repository and create .claude/taskflow.json (tracker, branches, test and linter commands) and .claude/taskflow.md (project rules for the planning, review and test agents)."
 ---
 
-# Настройка проекта для taskflow
+# Setting up a project for taskflow
 
-`<root>` — корень плагина: `${CLAUDE_PLUGIN_ROOT}`. Если здесь видно буквально
-`${CLAUDE_PLUGIN_ROOT}` (Codex и Kimi не подставляют переменную), `<root>` — каталог на два уровня
-выше этого файла (`<root>/skills/init/SKILL.md`).
+Talk to the user in the user's language.
 
-Цель — создать в корне репозитория `.claude/taskflow.json` и, если есть что сказать,
-`.claude/taskflow.md`. Схема и смысл ключей — в `<root>/references/config.md`;
-прочитай её первой. Пример заполненных файлов для Drupal-проекта —
+`<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If a literal
+`${CLAUDE_PLUGIN_ROOT}` is visible here (Codex and Kimi do not substitute the variable), `<root>` is the directory two levels
+above this file (`<root>/skills/init/SKILL.md`).
+
+The goal is to create `.claude/taskflow.json` in the repository root and, if there is something to say,
+`.claude/taskflow.md`. The schema and meaning of the keys are in `<root>/references/config.md`;
+read it first. An example of filled-in files for a Drupal project is
 `<root>/examples/drupal/`.
 
-Если файлы уже есть, не перезаписывай их: покажи, что предлагаешь изменить, и правь
-точечно после согласия пользователя. Во время изучения проекта ничего в нём не меняй.
+If the files already exist, do not overwrite them: show what you propose to change and edit
+surgically after the user agrees. While studying the project, change nothing in it.
 
-## Шаг 1: Изучи проект
+## Step 1: Study the project
 
-Собери факты, ничего не выдумывая:
-- `git remote get-url origin` → `tracker.type` и `tracker.project`;
-- ветка по умолчанию: `git symbolic-ref --short refs/remotes/origin/HEAD` или
-  `git ls-remote --symref origin HEAD`. В `git.parentBranch` записывай имя **без**
-  префикса `origin/` (`master`, а не `origin/master`);
-- последние 30 коммитов (`git log --format=%s -30`) и веток
-  (`git branch -r --sort=-committerdate | head -30`) → форматы коммитов и веток;
-- стек: `composer.json`, `package.json`, `pyproject.toml`, `go.mod` и т.п.;
-  `drupal/core*` → `stack: "drupal"`. Список профилей — каталог
+Gather facts, inventing nothing:
+- `git remote get-url origin` → `tracker.type` and `tracker.project`;
+- the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` or
+  `git ls-remote --symref origin HEAD`. In `git.parentBranch` write the name **without** the
+  `origin/` prefix (`master`, not `origin/master`);
+- the last 30 commits (`git log --format=%s -30`) and branches
+  (`git branch -r --sort=-committerdate | head -30`) → commit and branch formats;
+- the stack: `composer.json`, `package.json`, `pyproject.toml`, `go.mod` and the like;
+  `drupal/core*` → `stack: "drupal"`. The list of profiles is the directory
   `<root>/references/stacks/`;
-- `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` → документы о тестах, качестве кода,
-  процессе задач (`docs.*`);
-- конфиги линтеров и тестов (`phpcs.xml*`, `phpstan.neon*`, `phpunit.xml*`, `.eslintrc*`,
+- `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` → documents about tests, code quality,
+  the task process (`docs.*`);
+- linter and test configs (`phpcs.xml*`, `phpstan.neon*`, `phpunit.xml*`, `.eslintrc*`,
   `eslint.config.*`, `pyproject.toml`, `Makefile`, `Taskfile*`, `.gitlab-ci.yml`) →
-  команды `quality.*` и `tests.command`; из CI видно, какие проверки обязательны;
-- где лежит собственный код, а где чужой (`vendor`, `node_modules`, ядро, contrib) →
-  `quality.include` и `quality.exclude`. Помни, что `*` в шаблонах совпадает и с `/`;
-- `.ddev/` → `quality.runner: "auto"` и `ddev exec` в `tests.command`;
-- метки статусов в трекере. GitLab: `mcp__gitlab__list_labels` (`project_id`,
-  `include_ancestor_groups: true`, `search: "Status"`, `per_page: 100`) — метки статусов
-  часто заведены на уровне группы. GitHub: `gh label list -R <project> --search Status`;
-- существующие проектные агенты и скиллы в `.claude/agents/` и `.claude/skills/`: их
-  проектные правила — кандидаты в `.claude/taskflow.md`;
-- свои хуки линтеров в `.claude/settings.json` проекта (см. шаг 3).
+  the `quality.*` and `tests.command` commands; CI shows which checks are mandatory;
+- where the project's own code lives and where third-party code does (`vendor`, `node_modules`, core, contrib) →
+  `quality.include` and `quality.exclude`. Remember that `*` in patterns also matches `/`;
+- `.ddev/` → `quality.runner: "auto"` and `ddev exec` in `tests.command`;
+- status labels in the tracker. GitLab: `mcp__gitlab__list_labels` (`project_id`,
+  `include_ancestor_groups: true`, `search: "Status"`, `per_page: 100`) — status labels
+  are often defined at the group level. GitHub: `gh label list -R <project> --search Status`;
+- existing project agents and skills in `.claude/agents/` and `.claude/skills/`: their
+  project rules are candidates for `.claude/taskflow.md`;
+- the project's own linter hooks in `.claude/settings.json` (see step 3).
 
-## Шаг 2: Предложи настройки
+## Step 2: Propose settings
 
-Составь черновик обоих файлов:
-- в JSON включай только ключи, отличные от значений по умолчанию или определённые по
-  фактам; не включай `quality`, если не нашёл реальных команд линтеров;
-- в `.claude/taskflow.md` пиши только правила, которых нет в `CLAUDE.md` и документации
-  проекта, по разделам из `config.md`. Если таких нет, файл не создавай.
+Draft both files:
+- in the JSON include only keys that differ from the defaults or were determined from
+  facts; do not include `quality` if you did not find real linter commands;
+- in `.claude/taskflow.md` write only rules that are not in `CLAUDE.md` and the project
+  documentation, by the sections from `config.md`. If there are none, do not create the file.
 
-Проверь, что команды запускаются, **не меняя проект и не трогая данные**:
-- `quality.lint` и `quality.analyze` — на одном существующем файле из `include` (они
-  только читают);
-- `quality.fix` — на копии файла во временном каталоге (`mktemp -d`), а не на файле
-  проекта: автоисправление переписывает файл. Если инструмент не принимает файлы вне
-  проекта, ограничься проверкой версии (`--version`);
-- `tests.command` — только на одном модульном (Unit) тесте или со списком тестов без
-  запуска (например, `--list-tests` у PHPUnit). Не запускай тесты, которые работают с
-  базой данных или живым сайтом (Kernel/Functional/ExistingSite и аналоги): они могут
-  создавать и удалять данные.
+Check that the commands run, **without changing the project or touching data**:
+- `quality.lint` and `quality.analyze` — on one existing file from `include` (they
+  only read);
+- `quality.fix` — on a copy of a file in a temporary directory (`mktemp -d`), not on a project
+  file: auto-fix rewrites the file. If the tool does not accept files outside the
+  project, limit yourself to a version check (`--version`);
+- `tests.command` — only on a single unit (Unit) test or with a test list without
+  running (for example, `--list-tests` in PHPUnit). Do not run tests that work with
+  a database or a live site (Kernel/Functional/ExistingSite and the like): they may
+  create and delete data.
 
-Нерабочую команду не включай, а упомяни в отчёте. Команды запускай через `ddev exec`, если
-проект в DDEV.
+Do not include a broken command, mention it in the report instead. Run commands through `ddev exec` if the
+project uses DDEV.
 
-Покажи пользователю оба черновика и **за один раз задай вопросы с вариантами**
-(в Claude Code — `AskUserQuestion`, до четырёх вопросов; в Kimi — `AskUserQuestion`; в
-Codex — `request_user_input`, если доступен, иначе текстом с ожиданием ответа): спроси, всё ли верно, вынеся в вопрос то, что не удалось определить однозначно
-(например, какие метки статусов использовать или нужно ли согласовывать план —
+Show the user both drafts and **in one go ask multiple-choice questions**
+(in Claude Code — `AskUserQuestion`, up to four questions; in Kimi — `AskUserQuestion`; in
+Codex — `request_user_input` if available, otherwise as text, waiting for the answer): ask whether everything is correct, putting into a question whatever could not be determined unambiguously
+(for example, which status labels to use or whether the plan needs to be approved —
 `planApproval`).
 
-## Шаг 3: Запиши файлы
+## Step 3: Write the files
 
-После согласия запиши файлы. Проверь JSON: `jq . .claude/taskflow.json`.
+After the user agrees, write the files. Validate the JSON: `jq . .claude/taskflow.json`.
 
-Если в проекте уже есть свои хуки линтеров в `.claude/settings.json`, предупреди: при
-заданном `quality` хуки плагина будут дублировать их — оставь что-то одно.
+If the project already has its own linter hooks in `.claude/settings.json`, warn that when
+`quality` is set the plugin hooks will duplicate them — keep only one.
 
-Предложи добавить в `.gitignore` каталог планов (`plansDir`, по умолчанию `.claude/plans`)
-и память агентов (`.claude/agent-memory/`), если их там нет, и спроси, коммитить ли
-`.claude/taskflow.*` в репозиторий (обычно да: настройки общие для команды).
+Suggest adding to `.gitignore` the plans directory (`plansDir`, default `.claude/plans`)
+and the agent memory (`.claude/agent-memory/`), if they are not there, and ask whether to commit
+`.claude/taskflow.*` to the repository (usually yes: the settings are shared by the team).

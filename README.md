@@ -10,7 +10,8 @@ rounds (and an independent review for non-trivial tasks) → plan approval (conf
 implementation → tests → linters → agent code review, repeated until it is clean →
 commits → push and merge request → issue status labels.
 
-The skill and agent instructions are written in Russian.
+The instructions are written in English; the skill talks to the user in the user's language,
+and project rules in `.claude/taskflow.md` may be written in any language.
 
 ## Contents
 
@@ -29,7 +30,7 @@ The skill and agent instructions are written in Russian.
 ## How the plugin learns about a project
 
 The plugin itself knows nothing about any project. Everything project-specific comes from
-two files in the repository (see [references/config.md](references/config.md), in Russian):
+two files in the repository (see [references/config.md](references/config.md)):
 
 - `.claude/taskflow.json` — tracker and status labels, parent branch, branch/commit/MR
   formats, plan approval mode, test and linter commands;

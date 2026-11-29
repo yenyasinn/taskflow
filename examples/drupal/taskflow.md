@@ -1,53 +1,53 @@
-# Правила проекта для taskflow (пример)
+# Project rules for taskflow (example)
 
-## Общее
+## General
 
-- Несколько сайтов на общей кодовой базе, `config_split`. Для каждого изменения решай,
-  затрагивает ли оно все сайты; если да — проверь шаблоны и конфигурацию каждого.
-- Контроллеры получают зависимости через `ContainerInjectionInterface::create()`, а не как
-  автовайренные сервисы.
-- Переводы — всегда парой `msgid` + `msgstr` (`docs/translations.md`).
+- Several sites on a shared codebase, `config_split`. For each change, decide whether it
+  affects all sites; if so, check the templates and configuration of each one.
+- Controllers get dependencies via `ContainerInjectionInterface::create()`, not as
+  autowired services.
+- Translations are always a `msgid` + `msgstr` pair (`docs/translations.md`).
 
-## План
+## Plan
 
-- Тесты — по `docs/phpunit-test.md`: минимизируй Kernel-тесты и число миграций схемы.
+- Tests follow `docs/phpunit-test.md`: minimize Kernel tests and the number of schema migrations.
 
-## Рецензия плана нужна, если
+## Plan review is needed if
 
-- меняется общий код, влияющий на все сайты;
-- задача про возвраты денег.
+- shared code that affects all sites changes;
+- the task is about refunds of money.
 
-## Ревью
+## Review
 
-### Логирование
+### Logging
 
-Логи уходят в систему поиска логов и группируются там по тексту сообщения (`docs/logs.md`):
+Logs go to a log search system and are grouped there by message text (`docs/logs.md`):
 
-- **Текст сообщения — полностью статичный.** Никаких `@placeholder`, интерполяции
-  (`"...$var..."`), `sprintf()` в тексте.
-- **Переменные значения — отдельными полями контекста**, ключами без `@`.
-- Лог-вызов, где значение вклеено в текст, — WARNING.
-- `Error::logException($logger, $e)` без своего сообщения — тоже нарушение: нужен
-  статичный текст сорвавшейся операции и контекст с ID сущности.
+- **The message text is completely static.** No `@placeholder`, interpolation
+  (`"...$var..."`), or `sprintf()` in the text.
+- **Variable values go in separate context fields**, with keys without `@`.
+- A log call where a value is pasted into the text is a WARNING.
+- `Error::logException($logger, $e)` without a message of its own is also a violation: it
+  needs static text for the failed operation and a context with the entity ID.
 
 ```php
-// НЕПРАВИЛЬНО
+// WRONG
 $this->logger->error('Payment @id was approved, but no handler is registered', ['@id' => $payment->id()]);
-// ПРАВИЛЬНО
+// RIGHT
 $this->logger->error('A payment was approved, but no handler is registered for it.', ['payment_id' => $payment->id()]);
 ```
 
-### Документация `docs/features/*`
+### `docs/features/*` documentation
 
-Документ описывает, как фича работает сейчас. Детали реализации и история решений
-относятся к плану или MR — MINOR.
+A document describes how a feature works now. Implementation details and the history of
+decisions belong in the plan or MR — MINOR.
 
-## Тесты
+## Tests
 
-- Functional и ExistingSite запускай, только если задача их затрагивает или настроен
-  `SIMPLETEST_BASE_URL`.
+- Run Functional and ExistingSite only if the task touches them or `SIMPLETEST_BASE_URL`
+  is configured.
 
-## После MR
+## After MR
 
-- Если задача меняет страницы оформления заказа, напомни прогнать сценарии оплаты на
-  тестовом стенде.
+- If the task changes checkout pages, remind to run the payment scenarios on the test
+  environment.

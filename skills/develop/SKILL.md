@@ -1,383 +1,386 @@
 ---
 name: "develop"
-description: "Полный цикл разработки задачи в любом проекте: загрузка задачи из GitLab/GitHub, ветка от родительской ветки, план с самопроверкой и рецензией, реализация, тесты, проверка качества кода, ревью агентом, коммиты, пуш и Merge Request. Проектные особенности берёт из .claude/taskflow.json и .claude/taskflow.md."
+description: "Full development cycle for a task in any project: load the task from GitLab/GitHub, create a branch from the parent branch, write a plan with self-checks and review, implement, test, check code quality, run an agent review, commit, push and open a Merge Request. Project specifics come from .claude/taskflow.json and .claude/taskflow.md."
 ---
 
-# Разработка задачи
+# Task development
 
-Ты выполняешь задачу строго по шагам ниже. НЕ пропускай шаги и НЕ меняй их порядок.
+Execute the task strictly by the steps below. Do NOT skip steps and do NOT change their order.
+Talk to the user in the user's language.
 
-## Окружение: Claude Code, Codex или Kimi
+## Environment: Claude Code, Codex or Kimi
 
-Скилл работает в Claude Code, Codex и Kimi Code. Различия собраны здесь; ниже по тексту
-используются обозначения из первого столбца. Поддержка Codex и Kimi экспериментальная.
+The skill works in Claude Code, Codex and Kimi Code. The differences are collected here; below,
+the terms from the first column are used. Codex and Kimi support is experimental.
 
-`<root>` — корень плагина: `${CLAUDE_PLUGIN_ROOT}`. Если в предыдущей фразе видно буквально
-`${CLAUDE_PLUGIN_ROOT}` (Codex и Kimi не подставляют переменную), `<root>` — каталог на два
-уровня выше этого файла (`<root>/skills/develop/SKILL.md`).
+`<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
+`${CLAUDE_PLUGIN_ROOT}` (Codex and Kimi do not substitute the variable), `<root>` is the directory
+two levels above this file (`<root>/skills/develop/SKILL.md`).
 
-| Обозначение | Claude Code | Codex | Kimi Code |
+| Term | Claude Code | Codex | Kimi Code |
 |---|---|---|---|
-| **запусти агента роли `<роль>`** | Agent tool, `subagent_type: "taskflow:<роль>"`; если имя не принимается, посмотри точное в списке агентов | `spawn_agent` с `fork_turns: "none"` и `task_name` вида `<роль>_<n>` (подчёркивания вместо дефисов); сообщение начни с «Твоя роль описана в файле `<root>/agents/<роль>.md`: прочитай его целиком и следуй ему, frontmatter пропусти. Корень плагина: `<root>`.» | инструмент `Agent`, `subagent_type` — агент `<роль>` из списка доступных (может называться `taskflow:<роль>`); в задании укажи «Корень плагина: `<root>`.» |
-| **облегчённая модель** | `model: "sonnet"` | модель не указывай, `reasoning_effort: "medium"` | не указывай, модель агента не переопределяется |
-| **продолжи того же агента** | `SendMessage` по id агента из ответа Agent tool | `followup_task` с `target` = его `task_name`, затем `wait_agent` | `Agent` с `resume` = id агента из прошлого ответа |
-| **задай вопросы с вариантами** | `AskUserQuestion`: до 4 вопросов по 2–4 варианта | `request_user_input`, если доступен (до 3 вопросов); иначе текстом, закончи ход и дождись ответа | `AskUserQuestion`: до 4 вопросов по 2–4 варианта |
+| **start the role agent `<role>`** | Agent tool, `subagent_type: "taskflow:<role>"`; if the name is not accepted, look up the exact one in the agent list | `spawn_agent` with `fork_turns: "none"` and a `task_name` like `<role>_<n>` (underscores instead of hyphens); begin the message with "Your role is described in `<root>/agents/<role>.md`: read the whole file and follow it, skip the frontmatter. Plugin root: `<root>`." | the `Agent` tool, `subagent_type` is the agent `<role>` from the list of available ones (may be named `taskflow:<role>`); in the assignment state "Plugin root: `<root>`." |
+| **lighter model** | `model: "sonnet"` | do not specify a model, `reasoning_effort: "medium"` | do not specify, the agent's model is not overridden |
+| **continue the same agent** | `SendMessage` by the agent id from the Agent tool response | `followup_task` with `target` = its `task_name`, then `wait_agent` | `Agent` with `resume` = the agent id from the previous response |
+| **ask multiple-choice questions** | `AskUserQuestion`: up to 4 questions with 2-4 options each | `request_user_input` if available (up to 3 questions); otherwise as text, end the turn and wait for the answer | `AskUserQuestion`: up to 4 questions with 2-4 options each |
 
-Роли агентов: `plan-architect` (план), `code-reviewer` (ревью), `test-writer` (тесты).
+Agent roles: `plan-architect` (plan), `code-reviewer` (review), `test-writer` (tests).
 
-Обозначения: `<base>` — точка ответвления от родительской ветки (шаг 2); «файлы задачи» —
-список файлов, которые ты создал или изменил для этой задачи. Веди этот список с шага 4:
-он нужен для тестов, проверки качества, ревью и коммитов.
-
----
-
-## Шаг 0: Настройки проекта
-
-1. Прочитай `.claude/taskflow.json` и `.claude/taskflow.md` в корне репозитория, если они
-   есть. Схема и значения по умолчанию — в `<root>/references/config.md`;
-   прочитай её, если какой-то ключ неясен или настроек нет.
-2. Значения, которых нет в настройках, определи сам и не спрашивай пользователя:
-   - **трекер** — по `git remote get-url origin`: github.com → `github`; иначе `gitlab`,
-     если доступны инструменты `mcp__gitlab__*` и MCP смотрит на тот же GitLab:
-     `mcp__gitlab__get_project` (`project_id: <project>`, `jmespath: web_url`) вернул проект,
-     и хост его `web_url` совпадает с хостом `origin`; иначе `none`;
-   - **проект в трекере** — путь из URL `origin` без `.git`;
-   - **родительская ветка по умолчанию** — `git symbolic-ref --short
-     refs/remotes/origin/HEAD` без префикса `origin/`; если ссылки нет —
-     `git ls-remote --symref origin HEAD`; если и это не дало результата — `main` или
-     `master`, какая из них есть в `origin`;
-   - **стек** — по `composer.json` (`drupal/core*` → `drupal`), иначе без профиля;
-   - статусы задачи не меняются; проверка качества — вручную по документации (шаг 6.2).
-
-   Если настроек нет, в итоговом отчёте одной строкой предложи `/taskflow:init`.
-3. Запомни на всю задачу: `<tracker>`, `<project>`, `<stack>`, `<plansDir>` (по умолчанию
-   `.claude/plans`), `<planApproval>` (по умолчанию `always`), форматы ветки, коммита и MR,
-   метки статусов.
+Terms: `<base>` is the point where the branch diverges from the parent branch (step 2); "task files" is
+the list of files you created or changed for this task. Keep this list from step 4 on:
+it is needed for tests, quality checks, review and commits.
 
 ---
 
-## Шаг 1: Получение задачи
+## Step 0: Project settings
 
-Если пользователь передал URL задачи, возьми проект и номер из URL. Если проект в URL не
-совпадает с `<project>`, спроси пользователя, в каком репозитории работать: задача из
-другого проекта — обычно ошибка.
+1. Read `.claude/taskflow.json` and `.claude/taskflow.md` in the repository root, if they
+   exist. The schema and defaults are in `<root>/references/config.md`;
+   read it if some key is unclear or there are no settings.
+2. Determine values missing from the settings yourself and do not ask the user:
+   - **tracker** — from `git remote get-url origin`: github.com → `github`; otherwise `gitlab`
+     if the `mcp__gitlab__*` tools are available and the MCP points to the same GitLab:
+     `mcp__gitlab__get_project` (`project_id: <project>`, `jmespath: web_url`) returned the project,
+     and the host of its `web_url` matches the host of `origin`; otherwise `none`;
+   - **project in the tracker** — the path from the `origin` URL without `.git`;
+   - **default parent branch** — `git symbolic-ref --short
+     refs/remotes/origin/HEAD` without the `origin/` prefix; if there is no such ref —
+     `git ls-remote --symref origin HEAD`; if that gave nothing either — `main` or
+     `master`, whichever exists in `origin`;
+   - **stack** — from `composer.json` (`drupal/core*` → `drupal`), otherwise no profile;
+   - task statuses are not changed; quality checks are manual, per the documentation (step 6.2).
 
-Загрузи задачу:
+   If there are no settings, suggest `/taskflow:init` in one line in the final report.
+3. Remember for the whole task: `<tracker>`, `<project>`, `<stack>`, `<plansDir>` (default
+   `.claude/plans`), `<planApproval>` (default `always`), the branch, commit and MR formats,
+   the status labels.
+
+---
+
+## Step 1: Get the task
+
+If the user passed a task URL, take the project and number from the URL. If the project in the URL
+does not match `<project>`, ask the user which repository to work in: a task from
+another project is usually a mistake.
+
+Load the task:
 - **GitLab** — `mcp__gitlab__get_issue` (`project_id: <project>`, `issue_iid`, `jmespath:
   {iid: iid, title: title, description: description, labels: labels, milestone: milestone.title}`).
-  Не используй `list_issues` с `iid`: фильтр игнорируется, и возвращаются последние 20 задач.
-- **GitHub** — `gh issue view <номер> -R <project> --json number,title,body,labels,milestone`.
-- **`none`** — трекера нет: номер, если пользователь его назвал, используется только в
-  именах ветки и коммитов; описание задачи бери из запроса.
+  Do not use `list_issues` with `iid`: the filter is ignored and the last 20 tasks are returned.
+- **GitHub** — `gh issue view <number> -R <project> --json number,title,body,labels,milestone`.
+- **`none`** — there is no tracker: the number, if the user gave one, is used only in
+  branch and commit names; take the task description from the request.
 
-Если задача описана текстом — используй это описание напрямую.
+If the task is described in text, use that description directly.
 
-Из задачи определи **номер issue** (если есть) и **суть задачи**.
-
----
-
-## Шаг 2: Ветка
-
-Ветка создаётся до плана, чтобы план строился по тому коду, от которого пойдёт реализация.
-
-1. Выполни `git status`. В рабочем дереве часто лежат постоянные незакоммиченные файлы
-   разработчика — это нормально, не предупреждай о них и не трогай их. Запомни этот
-   список, чтобы не включить такие файлы в коммиты. Остановись и спроси пользователя,
-   только если среди изменений есть **отслеживаемые** файлы, которые могут пересечься с
-   задачей или помешать переключению ветки.
-2. Определи **родительскую ветку** `<parent>` — ветку, в которую задача будет вливаться.
-   - Если уже стоишь на ветке этой задачи — возьми `git config
-     branch.$(git branch --show-current).parentBranch`, иначе целевую ветку открытого MR,
-     иначе значение по умолчанию (ниже).
-   - Иначе: ветку, которую указал пользователь; общую ветку фичи, если задача в неё входит
-     (например, milestone задачи совпадает с именем существующей ветки); ветку, на которой
-     вы стоите по просьбе пользователя; по умолчанию — `git.parentBranch` из настроек или
-     значение из шага 0.
-3. Обнови родителя: `git fetch origin <parent>`.
-4. Если уже стоишь на ветке этой задачи — новую не создавай. Иначе создай ветку задачи от
-   свежего родителя, не привязывая её к родителю как к upstream:
-   ```
-   git checkout --no-track -b <ветка> origin/<parent>
-   git config branch.<ветка>.parentBranch <parent>
-   ```
-   Если ветки `<parent>` нет в `origin`, создай от локальной `<parent>`; если нет и её —
-   остановись и спроси пользователя.
-
-   Имя ветки — по `git.branchFormat` (по умолчанию `{issue}-{slug}`, например
-   `846-add-user-export`). Без номера issue убери из шаблона `{issue}` вместе с соседним
-   разделителем (`-`, `/`, `_`).
-5. Вычисли `<base>`: `git merge-base origin/<parent> HEAD` (или `git merge-base <parent>
-   HEAD`, если ветки нет в `origin`). Если команда не вернула коммит, **остановись** и
-   сообщи пользователю: без `<base>` тесты и ревью получат неполный дифф.
+From the task determine the **issue number** (if any) and the **essence of the task**.
 
 ---
 
-## Шаг 3: Планирование и согласование
+## Step 2: Branch
 
-### 3.1. Составь план
+The branch is created before the plan, so that the plan is built against the code the implementation will start from.
 
-Планирование идёт в несколько этапов, каждый проверяется.
+1. Run `git status`. The working tree often holds permanent uncommitted files
+   of the developer — that is normal, do not warn about them and do not touch them. Remember this
+   list so as not to include such files in commits. Stop and ask the user
+   only if the changes include **tracked** files that may overlap with the
+   task or prevent switching branches.
+2. Determine the **parent branch** `<parent>` — the branch the task will be merged into.
+   - If you are already on this task's branch — take `git config
+     branch.$(git branch --show-current).parentBranch`, otherwise the target branch of the open MR,
+     otherwise the default value (below).
+   - Otherwise: the branch the user specified; the shared feature branch, if the task is part of one
+     (for example, the task's milestone matches the name of an existing branch); the branch you
+     are on at the user's request; by default — `git.parentBranch` from the settings or
+     the value from step 0.
+3. Update the parent: `git fetch origin <parent>`.
+4. If you are already on this task's branch, do not create a new one. Otherwise create the task branch from
+   the fresh parent, without setting the parent as its upstream:
+   ```
+   git checkout --no-track -b <branch> origin/<parent>
+   git config branch.<branch>.parentBranch <parent>
+   ```
+   If the `<parent>` branch is not in `origin`, create it from the local `<parent>`; if that does not exist either —
+   stop and ask the user.
 
-**Этап 1. Составление.** Для любой задачи, независимо от размера, запусти агента роли
-`plan-architect`. Начни промпт со строки `Режим: составление`. Передай: описание
-задачи (текст issue или суть из шага 1), номер issue, `<plansDir>`, `<stack>`. Агент
-выполнит ровно три раунда самопроверки и запишет в конец файла плана раздел «Журнал
-раундов». Передай и имя ветки из шага 2: агент записывает его в заголовок плана как есть.
-Дождись завершения.
+   The branch name follows `git.branchFormat` (default `{issue}-{slug}`, for example
+   `846-add-user-export`). Without an issue number, remove `{issue}` from the template together with the adjacent
+   separator (`-`, `/`, `_`).
+5. Compute `<base>`: `git merge-base origin/<parent> HEAD` (or `git merge-base <parent>
+   HEAD` if the branch is not in `origin`). If the command did not return a commit, **stop** and
+   tell the user: without `<base>` tests and review would get an incomplete diff.
 
-**Этап 2. Проверка формальных признаков.** Сама прочитай файл плана и убедись, что в нём есть:
-- статус `Final` или `Draft`;
-- таблица «требование → шаг», покрывающая пункты задачи;
-- раздел «Журнал раундов» с тремя записями раундов самопроверки.
+---
 
-Если нет журнала с тремя раундами, запусти составление заново: раунды нельзя дописать
-задним числом. Если не хватает другого (статуса, таблицы, пунктов задачи), вызови агента с
-`Режим: исправление` и перечнем недостающего — этот режим не добавляет записей о рецензии.
-Затем проверь снова.
+## Step 3: Planning and approval
 
-**Этап 3. Независимая рецензия — только для нетривиальных задач.** Рецензия дорогая,
-поэтому для простых задач её не запускай: там хватает трёх раундов самопроверки.
-Рецензия нужна, если выполняется хотя бы одно:
-- затрагивается схема БД или миграция данных;
-- задача про платежи, деньги, заказы, права доступа или безопасность;
-- меняется общий код, от которого зависит много мест (базовые классы, общие сервисы),
-  кеш или маршрутизация;
-- выполняется признак из раздела «Рецензия плана нужна, если» файла `.claude/taskflow.md`;
-- план длиннее ~8 КБ или в нём остались блокирующие открытые вопросы.
+### 3.1. Write the plan
 
-Если ни одно не выполняется, пропусти этап и укажи в резюме «Независимая рецензия плана
-не запускалась: задача простая».
+Planning proceeds in several stages, each of which is checked.
 
-Если рецензия нужна:
-1. Запусти агента роли `plan-architect` на облегчённой модели (проверка фактов и полноты
-   по готовому плану не требует дорогой модели), начав промпт со строки `Режим: рецензия`.
-   Передай описание задачи и путь к плану, больше ничего (мнение автора плана не
-   передавай). Запомни, как обратиться к этому агенту (id или `task_name`). Рецензент возвращает
-   🔴/🟡/🔵 и строку `Итог`.
-2. Если есть 🔴 или 🟡 — запусти агента роли `plan-architect` с `Режим: доработка`, передав
-   путь к плану, номер круга рецензии и замечания. Агент проверит замечания, исправит
-   справедливые и допишет в журнал запись «Рецензия, круг N».
-3. Повторную рецензию не запускай с нуля: **продолжи того же агента**-рецензента, сообщив, что план доработан, и попросив перепроверить
-   весь план, а не только правки. Так он не перечитывает код заново, а контекст уже в кеше.
-4. Не больше **двух** кругов рецензии. Если после второго 🔴/🟡 остаются, вынеси их в
-   вопросы пользователю на шаге 3.2. 🔵 исправлять не обязательно.
+**Stage 1. Drafting.** For any task, regardless of size, start the role agent
+`plan-architect`. Begin the prompt with the line `Mode: draft`. Pass: the task
+description (issue text or the essence from step 1), the issue number, `<plansDir>`, `<stack>`. The agent
+will run exactly three rounds of self-checking and write a "Round log" section at the end of the
+plan file. Also pass the branch name from step 2: the agent writes it into the plan header as is.
+Wait for completion.
 
-Когда рецензия закончена (или пропущена), ознакомься с планом. В резюме для пользователя
-укажи: запускалась ли рецензия, число кругов, что найдено и исправлено, что осталось.
+**Stage 2. Check of formal features.** Read the plan file yourself and make sure it contains:
+- a `Final` or `Draft` status;
+- a "requirement → step" table covering the task items;
+- a "Round log" section with three self-check round entries.
 
-### 3.2. Согласуй план и задай все вопросы сразу
+If there is no log with three rounds, run drafting again: rounds cannot be added
+after the fact. If something else is missing (the status, the table, task items), call the agent with
+`Mode: fix-up` and the list of what is missing — this mode does not add review entries.
+Then check again.
 
-Нужно ли спрашивать пользователя, зависит от `<planApproval>`:
+**Stage 3. Independent review — only for non-trivial tasks.** Review is expensive,
+so do not run it for simple tasks: three self-check rounds are enough there.
+Review is needed if at least one of these holds:
+- the DB schema or a data migration is affected;
+- the task is about payments, money, orders, access rights or security;
+- shared code that many places depend on changes (base classes, shared services),
+  cache or routing;
+- a criterion from the "Plan review is needed if" section of `.claude/taskflow.md` holds
+  (the project may write this file in another language, so sections with equivalent names in
+  another language count too);
+- the plan is longer than ~8 KB or it still has blocking open questions.
 
-| Значение | Когда спрашивать |
+If none holds, skip the stage and state in the summary "Independent plan review was skipped:
+the task is simple".
+
+If review is needed:
+1. Start the role agent `plan-architect` on the **lighter model** (checking facts and completeness
+   of a finished plan does not need an expensive model), beginning the prompt with the line `Mode: review`.
+   Pass the task description and the path to the plan, nothing else (do not pass the plan
+   author's opinion). Remember how to address this agent (id or `task_name`). The reviewer returns
+   🔴/🟡/🔵 and a `Summary` line.
+2. If there are 🔴 or 🟡 — start the role agent `plan-architect` with `Mode: revise`, passing
+   the plan path, the review round number and the findings. The agent will verify the findings, fix
+   the valid ones and append a "Review, round N" entry to the log.
+3. Do not start a repeat review from scratch: **continue the same agent** (the reviewer), telling it the plan has been revised and asking it to re-check
+   the whole plan, not just the edits. This way it does not re-read the code, and the context is already cached.
+4. No more than **two** review rounds. If 🔴/🟡 remain after the second, put them into
+   questions to the user in step 3.2. Fixing 🔵 is optional.
+
+When the review is finished (or skipped), familiarize yourself with the plan. In the summary for the user
+state: whether a review was run, the number of rounds, what was found and fixed, what remains.
+
+### 3.2. Get the plan approved and ask all questions at once
+
+Whether to ask the user depends on `<planApproval>`:
+
+| Value | When to ask |
 |---|---|
-| `always` (по умолчанию) | всегда |
-| `on-questions` | только если у плана есть открытые вопросы или после рецензии остались 🔴/🟡 |
-| `never` | только если после рецензии остались 🔴 или у открытого вопроса нет варианта решения, который агент рекомендует |
+| `always` (default) | always |
+| `on-questions` | only if the plan has open questions or 🔴/🟡 remained after review |
+| `never` | only if 🔴 remained after review or an open question has no solution option that the agent recommends |
 
-Если пользователь в запросе сам попросил согласовать план (или, наоборот, не
-спрашивать), его просьба важнее настройки.
+If the user in the request themselves asked to approve the plan (or, conversely, not to
+ask), their request outranks the setting.
 
-**Когда спрашиваешь.** Покажи краткое резюме плана и путь к файлу и **за один раз
-задай вопросы с вариантами**: согласен ли пользователь с планом или что поправить, и
-открытые вопросы агента с вариантами решения. Если вопросов больше, чем принимает
-инструмент, задай самые важные, а по остальным в том же сообщении текстом предложи
-решения, которые примешь, если пользователь не возразит.
+**When you ask.** Show a short plan summary and the file path and **in one go
+ask multiple-choice questions**: whether the user agrees with the plan or what to change, and
+the agent's open questions with solution options. If there are more questions than the
+tool accepts, ask the most important ones, and for the rest propose in the same message as text
+the decisions you will accept if the user does not object.
 
-**Когда не спрашиваешь.** Покажи краткое резюме плана и путь к файлу обычным текстом и
-продолжай. По каждому открытому вопросу выбери вариант, который рекомендует агент, и
-запиши выбор в план разделом «Решения без согласования» (вопрос → выбранный вариант →
-почему). Эти решения перечисли в итоговом отчёте и в описании MR.
+**When you do not ask.** Show a short plan summary and the file path as plain text and
+continue. For each open question choose the option the agent recommends and
+record the choice in the plan in a "Decisions made without approval" section (question → chosen option →
+why). List these decisions in the final report and in the MR description.
 
-В резюме плана одной строкой покажи решение по тестам («Тесты: да/нет, почему», правила —
-шаг 5), чтобы пользователь мог возразить. Про тесты и статус задачи отдельно не спрашивай.
+In the plan summary show the tests decision in one line ("Tests: yes/no, why", rules —
+step 5), so that the user can object. Do not ask separately about tests and task status.
 
-Если спрашиваешь — не приступай к шагу 4, пока план не согласован. После согласования
-(или сразу, если не спрашиваешь) переведи задачу в статус «в работе» (см. «Смена статуса
-задачи»).
-
----
-
-## Шаг 4: Реализация
-
-Реализуй задачу согласно согласованному плану. Следуй правилам проекта: `CLAUDE.md`,
-документы, на которые он ссылается, `.claude/taskflow.md` и профиль стека
-`<root>/references/stacks/<stack>.md` (разделы «Общее» и «Реализация»),
-если он есть. Если меняется поведение, описанное в документации проекта, обнови
-документацию.
-
-Пополняй список файлов задачи. Не коммить по ходу работы: коммиты делаются на шаге 8,
-после проверок. Так в истории не появится серия мелких коммитов с исправлениями ревью.
+If you ask, do not proceed to step 4 until the plan is approved. After approval
+(or immediately, if you do not ask), move the task to the "in progress" status (see "Changing the task
+status").
 
 ---
 
-## Шаг 5: Тесты
+## Step 4: Implementation
 
-Пользователя про тесты не спрашивай: реши по правилам и укажи решение в резюме плана и в
-итоговом отчёте.
+Implement the task according to the approved plan. Follow the project rules: `CLAUDE.md`,
+the documents it references, `.claude/taskflow.md` and the stack profile
+`<root>/references/stacks/<stack>.md` (the "General" and "Implementation" sections),
+if it exists. If behavior described in the project documentation changes, update the
+documentation.
 
-**Тесты пиши всегда**, когда меняется логика (сервисы, контроллеры, запросы, команды,
-обработчики событий, форматтеры), и обязательно для исправления бага. Не пиши, только если
-изменение не содержит логики: правка шаблона, стилей, переводов, конфигурации,
-документации, переименование. Если сомневаешься, пиши.
-
-- Тесты пишет агент роли `test-writer`. Передай номер issue, путь к плану, `<stack>`,
-  диапазон изменений — `git diff <base>` — и **отдельно список новых файлов задачи**:
-  неотслеживаемые файлы в дифф не попадают, а тестировать нужно именно их. Агент не видит
-  этот разговор: добавь в промпт решения и особенности, выяснившиеся по ходу задачи и
-  влияющие на тесты (что считать правильным поведением, где лежат тесты, что подменять), и
-  попроси перечислить расхождения кода с задуманным поведением.
-- **Мелкие правки тестов делай сам, без агента**: если меняются только ожидаемые значения
-  в существующих тестах или правка укладывается в несколько строк уже существующего теста.
-  Агент на каждый вызов заново читает документацию и код — для таких правок это лишнее.
-  Новые тест-классы и методы по-прежнему пишет агент.
-
-Тестовые файлы, которые написал агент, добавь в список файлов задачи. Если по правилам
-выше тесты не нужны — переходи к шагу 6.
+Keep adding to the task files list. Do not commit along the way: commits are made in step 8,
+after the checks. This way the history will not contain a series of small commits with review fixes.
 
 ---
 
-## Шаг 6: Запуск тестов и проверка качества кода
+## Step 5: Tests
 
-### 6.1. Тесты
+Do not ask the user about tests: decide by the rules and state the decision in the plan summary and in
+the final report.
 
-Команда — `tests.command` из настроек, иначе из документа `docs.tests` или `CLAUDE.md`.
-1. Новые и изменённые тесты задачи — по путям файлов.
-2. Существующие тесты затронутых модулей или пакетов (каталог `tests` рядом с изменённым
-   кодом). Медленные типы (функциональные, с реальным сайтом) запускай, только если задача
-   их затрагивает и окружение для них настроено.
-3. Красные тесты исправь. Если падает тест, не связанный с задачей и красный на
-   `<parent>`, не чини его в рамках задачи, а сообщи об этом в итоговом отчёте.
-4. Если запустить тесты не удалось (нет окружения, ошибка запуска), не выдумывай
-   результат: так и напиши в итоговом отчёте.
+**Always write tests** when logic changes (services, controllers, queries, commands,
+event handlers, formatters), and always for a bug fix. Do not write them only if
+the change contains no logic: an edit to a template, styles, translations, configuration,
+documentation, a rename. If in doubt, write them.
 
-### 6.2. Качество кода
+- Tests are written by the role agent `test-writer`. Pass the issue number, the plan path, `<stack>`,
+  the change range — `git diff <base>` — and **separately the list of new task files**:
+  untracked files do not appear in the diff, and those are exactly what must be tested. The agent does not see
+  this conversation: add to the prompt the decisions and specifics that came up during the task and
+  affect the tests (what counts as correct behavior, where the tests live, what to mock), and
+  ask it to list any discrepancies between the code and the intended behavior.
+- **Make small test edits yourself, without the agent**: if only expected values
+  in existing tests change or the edit fits in a few lines of an existing test.
+  On every call the agent re-reads the documentation and code from scratch — that is excessive for such edits.
+  New test classes and methods are still written by the agent.
 
-**Если в настройках есть `quality`**, запусти проверку по файлам задачи:
+Add the test files the agent wrote to the task files list. If by the rules
+above tests are not needed, go to step 6.
+
+---
+
+## Step 6: Running tests and code quality checks
+
+### 6.1. Tests
+
+The command is `tests.command` from the settings, otherwise from the `docs.tests` document or `CLAUDE.md`.
+1. The task's new and changed tests — by file paths.
+2. Existing tests of the affected modules or packages (the `tests` directory next to the changed
+   code). Run slow types (functional, with a real site) only if the task
+   affects them and the environment for them is set up.
+3. Fix failing tests. If a test unrelated to the task fails and is also red on
+   `<parent>`, do not fix it as part of the task, but report it in the final report.
+4. If the tests could not be run (no environment, launch error), do not invent
+   a result: say so in the final report.
+
+### 6.2. Code quality
+
+**If the settings have `quality`**, run the check on the task files:
 
 ```
-bash "<root>/hooks/quality-check.sh" <файлы задачи>
+bash "<root>/hooks/quality-check.sh" <task files>
 ```
 
-Скрипт запускает `quality.lint` и `quality.analyze` по тем файлам, которые покрывает
-конфигурация. Код выхода: `0` — проверка пройдена или проверять нечего, `1` — есть
-нарушения (исправь и запусти снова), `3` — инструмент не запустился (например, остановлен
-DDEV или не установлен `vendor`): сообщи об этом в итоговом отчёте и не выдавай проверку за
-пройденную.
+The script runs `quality.lint` and `quality.analyze` on the files that the
+configuration covers. Exit code: `0` — the check passed or there is nothing to check, `1` — there are
+violations (fix them and run again), `3` — the tool failed to start (for example, DDEV is stopped
+or `vendor` is not installed): report this in the final report and do not present the check as
+passed.
 
-Хуки плагина дополнительно проверяют каждый файл после правки (`quality.fix` и
-`quality.lint`; при успехе в контексте появляется «taskflow: lint passed for …») и все
-изменённые за ход файлы в конце ответа. Это страховка, а не замена: хук в конце ответа
-срабатывает уже после того, как ход закончен, поэтому перед ревью и перед коммитом
-опирайся на скрипт выше.
+The plugin hooks additionally check every file after an edit (`quality.fix` and
+`quality.lint`; on success "taskflow: lint passed for …" appears in the context) and all
+files changed during the turn at the end of the response. This is a safety net, not a replacement: the hook at the end of the response
+fires after the turn is already over, so before review and before committing
+rely on the script above.
 
-**Если `quality` нет**, запусти линтеры вручную по командам из `docs.quality` или
-`CLAUDE.md` по списку файлов задачи. Если линтеров в проекте нет, так и укажи в отчёте.
-
----
-
-## Шаг 7: Ревью кода
-
-Запусти агента роли `code-reviewer`. Передай: номер и суть задачи, путь к плану,
-`<stack>`, диапазон изменений — `git diff <base>` (включает незакоммиченное), **список
-новых файлов задачи** (их нет в диффе) и пометку «формат: компактный» (отчёт читаешь ты, а
-не пользователь). Не перечисляй изменённые файлы вручную, агент возьмёт их из диффа.
-Запомни, как обратиться к этому агенту (id или `task_name`).
-
-В компактном отчёте ревьюер обозначает серьёзность буквами: `C` = 🔴 критично, `W` = 🟡
-предупреждение, `M` = 🔵 незначительно, `S` = 💡 предложение.
-
-**Малые изменения.** Если дифф маленький (до ~100 изменённых строк, не больше трёх файлов)
-и не затрагивает схему БД, платежи, права и безопасность, кеш, общий код, от которого
-зависит много мест, запускай ревью на облегчённой модели и ограничься одним кругом. Второй
-круг нужен, только если были `C`.
-
-Если агент нашёл `C` или `W` — исправь их, затем заново прогони тесты затронутых модулей
-(шаг 6.1) и проверку качества (шаг 6.2).
-
-**Цикл ревью.** После исправлений проверь код ещё раз, пока не останется `C` и `W`. Правила:
-- повторную проверку **не запускай с нуля**: продолжи того же агента-ревьюера. Он уже прочитал код, и его контекст в кеше, поэтому круг стоит
-  заметно дешевле холодного запуска;
-- в сообщении перечисли, что исправлено по каждому прошлому замечанию, и попроси
-  перепроверить **весь** набор изменений задачи, а не только правки: файлы, изменённые
-  после прошлого круга, перечитать целиком, остальное сверить с тем, что он уже знает, и
-  проверить влияние правок на остальной код;
-- модель повторного круга та же, что у первого запуска;
-- цикл заканчивается, когда очередной круг не нашёл ни одного `C` или `W`;
-- после каждого круга исправлений заново прогоняй тесты (6.1) и проверку качества (6.2);
-- защита от бесконечного цикла: не больше **трёх** запусков (первый и два повторных).
-  Если `C`/`W` остаются, перечисли их пользователю и спроси, как поступить;
-- замечания `M` и `S` исправляй по своему усмотрению: сами по себе они новый круг не
-  требуют, но если из-за них менялся код, он войдёт в проверку следующего круга.
-
-В итоговом отчёте кратко перескажи результат ревью: сколько запусков понадобилось, сколько
-было находок каждой серьёзности в каждом, что исправлено, что осталось и почему.
+**If there is no `quality`**, run the linters manually using the commands from `docs.quality` or
+`CLAUDE.md` on the task files list. If the project has no linters, say so in the report.
 
 ---
 
-## Шаг 8: Коммит, пуш и Merge Request
+## Step 7: Code review
 
-1. Если код менялся после последней проверки качества, запусти шаг 6.2 ещё раз.
-2. Закоммить изменения логическими порциями. Добавляй в индекс только файлы задачи, по
-   именам (`git add path/to/file`), никогда не `git add .` и не `git add -A`. Не коммить:
-   файлы разработчика из шага 2, планы из `<plansDir>`, память агентов
-   (`.claude/agent-memory*`) — если пользователь явно не попросил.
-   Сообщение — по `git.commitFormat` (по умолчанию `#{issue}: {summary}`: описание на
-   английском без точки в конце). Без номера issue убери из шаблона `{issue}` вместе с
-   соседними символами-разделителями (`#`, `: `, `-`).
-3. Если задача из трекера (есть номер issue и трекер не `none`), **ничего не спрашивай** и
-   сразу выполни пуш и создание MR. Иначе спроси пользователя: «Запушить ветку и создать
-   Merge Request?»; при отказе сообщи, что ветка готова локально.
+Start the role agent `code-reviewer`. Pass: the task number and essence, the plan path,
+`<stack>`, the change range — `git diff <base>` (includes uncommitted changes), the **list of
+new task files** (they are not in the diff) and the note "format: compact" (you read the report, not
+the user). Do not list the changed files by hand, the agent will take them from the diff.
+Remember how to address this agent (id or `task_name`).
 
-Пуш и MR:
-1. `git push -u origin <ветка>`.
-2. Создай MR (PR):
+In the compact report the reviewer marks severity with letters: `C` = 🔴 critical, `W` = 🟡
+warning, `M` = 🔵 minor, `S` = 💡 suggestion.
+
+**Small changes.** If the diff is small (up to ~100 changed lines, no more than three files)
+and does not touch the DB schema, payments, access rights and security, cache, shared code that
+many places depend on, run the review on the **lighter model** and limit it to one round. A second
+round is needed only if there were `C`.
+
+If the agent found `C` or `W` — fix them, then rerun the tests of the affected modules
+(step 6.1) and the quality check (step 6.2).
+
+**Review loop.** After the fixes, check the code again until no `C` and `W` remain. Rules:
+- do **not start the re-check from scratch**: **continue the same agent** (the reviewer). It has already read the code and its context is cached, so a round costs
+  noticeably less than a cold start;
+- in the message list what was fixed for each previous finding and ask it to
+  re-check the **whole** set of task changes, not just the edits: re-read in full the files changed
+  since the last round, check the rest against what it already knows, and
+  check the impact of the edits on the rest of the code;
+- the model of the repeat round is the same as in the first run;
+- the loop ends when a round finds no `C` or `W`;
+- after every round of fixes, rerun the tests (6.1) and the quality check (6.2);
+- protection against an endless loop: no more than **three** runs (the first and two repeats).
+  If `C`/`W` remain, list them to the user and ask how to proceed;
+- fix `M` and `S` findings at your discretion: on their own they do not require
+  a new round, but if code was changed because of them, it will be included in the next round's check.
+
+In the final report briefly retell the review result: how many runs were needed, how many
+findings of each severity there were in each, what was fixed, what remains and why.
+
+---
+
+## Step 8: Commit, push and Merge Request
+
+1. If the code changed after the last quality check, run step 6.2 again.
+2. Commit the changes in logical portions. Stage only task files, by
+   name (`git add path/to/file`), never `git add .` or `git add -A`. Do not commit:
+   the developer's files from step 2, plans from `<plansDir>`, agent memory
+   (`.claude/agent-memory*`) — unless the user explicitly asked.
+   The message follows `git.commitFormat` (default `#{issue}: {summary}`: a description
+   in English with no trailing period). Without an issue number, remove `{issue}` from the template together with the
+   adjacent separator characters (`#`, `: `, `-`).
+3. If the task comes from a tracker (there is an issue number and the tracker is not `none`), **ask nothing** and
+   push and create the MR right away. Otherwise ask the user: "Push the branch and create a
+   merge request?"; if they decline, report that the branch is ready locally.
+
+Push and MR:
+1. `git push -u origin <branch>`.
+2. Create the MR (PR):
    - **GitLab** — `mcp__gitlab__create_merge_request` (`project_id: <project>`,
-     `source_branch: <ветка>`, `target_branch: <parent>`, `title` по `git.mrTitleFormat`,
-     `description` по `git.mrDescription`);
-   - **GitHub** — `gh pr create -R <project> --base <parent> --head <ветка> --title ... --body ...`;
-   - **`none`** — MR не создавай, сообщи имя запушенной ветки.
+     `source_branch: <branch>`, `target_branch: <parent>`, `title` per `git.mrTitleFormat`,
+     `description` per `git.mrDescription`);
+   - **GitHub** — `gh pr create -R <project> --base <parent> --head <branch> --title ... --body ...`;
+   - **`none`** — do not create an MR, report the name of the pushed branch.
 
-   Шаблоны без номера issue — по тому же правилу, что и для коммита. Если на шаге 3.2
-   решения принимались без согласования, добавь их в описание MR отдельным разделом.
-   Не добавляй в описание строку вида `Closes #<номер>`: задача закрывается по процессу
-   проекта, а не автоматически при мерже.
-3. Если задача из трекера, переведи её в статус «на ревью» (см. «Смена статуса задачи»).
-4. Выполни напоминания из раздела «После MR» файла `.claude/taskflow.md`, если он есть.
-5. Верни пользователю ссылку на MR.
+   Templates without an issue number follow the same rule as for the commit. If in step 3.2
+   decisions were made without approval, add them to the MR description as a separate section.
+   Do not add a line like `Closes #<number>` to the description: the task is closed by the project
+   process, not automatically on merge.
+3. If the task comes from a tracker, move it to the "in review" status (see "Changing the task status").
+4. Carry out the reminders from the "After MR" section of `.claude/taskflow.md`, if it exists.
+5. Return the MR link to the user.
 
 ---
 
-## Смена статуса задачи
+## Changing the task status
 
-Статус меняется, только если есть номер issue, трекер не `none` и в настройках задан
-`tracker.statusLabels`. Иначе пропусти этот раздел. Если в настройках есть `docs.workflow`,
-сверься с ним: процесс проекта может запрещать какие-то переходы. Метки ставятся
-автоматически, без вопросов пользователю: `statusLabels.progress` — после согласования
-плана (шаг 3.2), `statusLabels.review` — после создания MR.
+The status changes only if there is an issue number, the tracker is not `none` and `tracker.statusLabels`
+is set in the settings. Otherwise skip this section. If the settings have `docs.workflow`,
+consult it: the project process may forbid some transitions. Labels are set
+automatically, without asking the user: `statusLabels.progress` — after the plan
+is approved (step 3.2), `statusLabels.review` — after the MR is created.
 
-На GitLab `mcp__gitlab__update_issue` с параметром `labels` **заменяет весь набор меток**, поэтому:
-1. Возьми текущие метки задачи (получены на шаге 1; перед сменой перезапроси `get_issue`,
-   если с тех пор прошло много времени).
-2. Замени в наборе метку, начинающуюся с `statusLabels.prefix`, на нужную; остальные
-   метки оставь без изменений. Если метки статуса нет, просто добавь нужную.
-3. Вызови `update_issue` (`project_id: <project>`, `issue_iid`, `labels` — полный новый
-   набор). Ответ по умолчанию не содержит меток, поэтому проверь результат через
+On GitLab `mcp__gitlab__update_issue` with the `labels` parameter **replaces the whole label set**, so:
+1. Take the task's current labels (obtained in step 1; re-request `get_issue` before the change
+   if a lot of time has passed since).
+2. In the set, replace the label starting with `statusLabels.prefix` with the needed one; leave the other
+   labels unchanged. If there is no status label, just add the needed one.
+3. Call `update_issue` (`project_id: <project>`, `issue_iid`, `labels` — the full new
+   set). The response does not contain labels by default, so verify the result via
    `get_issue` (`jmespath: {iid: iid, labels: labels}`).
 
-На GitHub — `gh issue edit <номер> -R <project> --remove-label "<старая>" --add-label "<новая>"`
-(`--remove-label` — только если старая метка есть у задачи).
+On GitHub — `gh issue edit <number> -R <project> --remove-label "<old>" --add-label "<new>"`
+(`--remove-label` only if the task has the old label).
 
-Названия меток бери ровно такие, как в настройках. Если задача сейчас в
-`statusLabels.blocked`, не меняй статус сам, а спроси пользователя. Если статус уже
-нужный — ничего не делай.
+Use label names exactly as in the settings. If the task is currently in
+`statusLabels.blocked`, do not change the status yourself, ask the user. If the status is already
+the needed one, do nothing.
 
 ---
 
-## Важные правила
+## Important rules
 
-- Всегда работай на отдельной ветке — никогда не коммить напрямую в `<parent>` или в
-  ветку по умолчанию.
-- Не пропускай запуск тестов (шаг 6.1), проверку качества (6.2) и ревью кода (шаг 7).
-- Правила проекта (`CLAUDE.md`, `.claude/taskflow.md`) приоритетнее общих правил этого
-  скилла, если они противоречат друг другу.
+- Always work on a separate branch — never commit directly to `<parent>` or to the
+  default branch.
+- Do not skip running tests (step 6.1), the quality check (6.2) and code review (step 7).
+- Project rules (`CLAUDE.md`, `.claude/taskflow.md`) take priority over the general rules of this
+  skill if they conflict.

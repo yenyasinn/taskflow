@@ -1,23 +1,23 @@
-# Настройки проекта для taskflow
+# Project settings for taskflow
 
-Плагин не знает ничего о конкретном проекте. Всё проектное он берёт из двух
-необязательных файлов в корне репозитория:
+The plugin knows nothing about a specific project. Everything project-specific it takes
+from two optional files in the repository root:
 
-| Файл | Для кого | Что в нём |
+| File | Used by | Contents |
 |---|---|---|
-| `.claude/taskflow.json` | скилл и хуки | трекер, ветки, форматы коммитов и MR, команды тестов и линтеров |
-| `.claude/taskflow.md` | агенты | правила проекта для плана, ревью и тестов на естественном языке |
+| `.claude/taskflow.json` | skill and hooks | tracker, branches, commit and MR formats, test and linter commands |
+| `.claude/taskflow.md` | agents | project rules for planning, review and tests, in natural language |
 
-Оба файла можно сгенерировать скиллом `/taskflow:init`. Если файлов нет,
-скилл работает на значениях по умолчанию и автоопределении (ниже), а хуки качества
-кода выключены.
+Both files can be generated with the `/taskflow:init` skill. If the files are missing,
+the skill works with defaults and autodetection (below), and the code quality hooks are
+turned off.
 
-Кроме этих файлов агенты всегда читают `CLAUDE.md` проекта и документы, на которые
-он ссылается.
+Besides these files, agents always read the project's `CLAUDE.md` and the documents it
+links to.
 
 ## `.claude/taskflow.json`
 
-Все ключи необязательны.
+All keys are optional.
 
 ```json
 {
@@ -61,93 +61,99 @@
 }
 ```
 
-### Ключи
+### Keys
 
-- **`stack`** — профиль стека из `references/stacks/<stack>.md` плагина (сейчас есть
-  `drupal`). По умолчанию определяется сам: `drupal/core` или `drupal/core-recommended`
-  в `composer.json` → `drupal`. Если профиля нет, агенты работают по общим правилам.
-- **`tracker.type`** — `gitlab` (через MCP `gitlab`), `github` (через `gh`) или `none`.
-  По умолчанию: `github`, если `origin` указывает на github.com; иначе `gitlab`, если в
-  сессии доступен MCP `gitlab` и он смотрит на тот же хост, что и `origin`; иначе `none`.
-  Если в `origin` SSH-алиас хоста из `~/.ssh/config` (`git@work-gitlab:group/project.git`),
-  хосты не совпадут — задайте `tracker.type` явно. При `none` задача берётся из запроса, номер
-  (если назван) используется только в именах ветки и коммитов, статусы не меняются, MR не
-  создаётся — только пуш ветки.
-- **`tracker.project`** — путь проекта в трекере (`group/project`). По умолчанию
-  берётся из URL `origin` без `.git`.
-- **`tracker.statusLabels`** — метки статусов. Без этого ключа статус задачи не меняется.
-  `prefix` — общее начало всех меток статуса: по нему находится текущая метка, которую
-  нужно заменить. Ключ `blocked` — статус, при котором скилл не меняет метку сам, а
-  спрашивает пользователя.
-- **`git.parentBranch`** — ветка, от которой создаются ветки задач (имя без `origin/`).
-  По умолчанию — ветка по умолчанию в `origin` (`git symbolic-ref refs/remotes/origin/HEAD`
-  или `git ls-remote --symref origin HEAD`), иначе `main` или `master`, какая есть.
-- **`git.branchFormat`**, **`commitFormat`**, **`mrTitleFormat`** — шаблоны.
-  Подстановки: `{issue}` — номер задачи, `{slug}` — краткое описание на английском в
-  kebab-case, `{summary}` — описание на английском без точки в конце. Если номера
-  задачи нет, `{issue}` убирается вместе с соседними разделителями (`#`, `-`, `: `).
-- **`git.mrDescription`** — шаблон описания MR, `{changes}` — список изменений.
-- **`plansDir`** — куда агент планирования сохраняет планы. По умолчанию `.claude/plans`.
-  Каталог стоит добавить в `.gitignore` вместе с `.claude/agent-memory/` — там агенты
-  плагина хранят память о проекте (`memory: project`).
-- **`planApproval`** — нужно ли согласовывать план с пользователем перед реализацией:
-  - `always` (по умолчанию) — всегда;
-  - `on-questions` — только если у плана есть открытые вопросы или рецензия оставила
-    🔴/🟡; иначе скилл показывает резюме плана и сразу продолжает;
-  - `never` — не спрашивать: по открытым вопросам выбирается вариант, рекомендованный
-    агентом, выбор записывается в план и описание MR. Скилл всё равно остановится, если
-    рецензия оставила 🔴 или у вопроса нет рекомендованного варианта.
+- **`stack`** — stack profile from the plugin's `references/stacks/<stack>.md` (currently
+  `drupal` exists). Detected automatically by default: `drupal/core` or
+  `drupal/core-recommended` in `composer.json` → `drupal`. If there is no profile, agents
+  follow the general rules.
+- **`tracker.type`** — `gitlab` (via the `gitlab` MCP), `github` (via `gh`) or `none`.
+  Default: `github` if `origin` points to github.com; otherwise `gitlab` if the `gitlab`
+  MCP is available in the session and points to the same host as `origin`; otherwise
+  `none`. If `origin` uses an SSH host alias from `~/.ssh/config`
+  (`git@work-gitlab:group/project.git`), the hosts will not match — set `tracker.type`
+  explicitly. With `none`, the task comes from the request, the number (if given) is used
+  only in branch and commit names, statuses are not changed, no MR is created — the branch
+  is only pushed.
+- **`tracker.project`** — project path in the tracker (`group/project`). By default it is
+  taken from the `origin` URL without `.git`.
+- **`tracker.statusLabels`** — status labels. Without this key the task status is not
+  changed. `prefix` is the common beginning of all status labels: it is used to find the
+  current label that has to be replaced. The `blocked` key is a status in which the skill
+  does not change the label itself but asks the user.
+- **`git.parentBranch`** — the branch task branches are created from (name without
+  `origin/`). By default it is the default branch in `origin`
+  (`git symbolic-ref refs/remotes/origin/HEAD` or `git ls-remote --symref origin HEAD`),
+  otherwise `main` or `master`, whichever exists.
+- **`git.branchFormat`**, **`commitFormat`**, **`mrTitleFormat`** — templates.
+  Substitutions: `{issue}` — task number, `{slug}` — short description in English in
+  kebab-case, `{summary}` — description in English without a trailing period. If there is
+  no task number, `{issue}` is removed together with adjacent separators (`#`, `-`, `: `).
+- **`git.mrDescription`** — MR description template, `{changes}` is the list of changes.
+- **`plansDir`** — where the planning agent saves plans. Default `.claude/plans`.
+  It is worth adding this directory to `.gitignore` together with `.claude/agent-memory/`,
+  where the plugin's agents store their project memory (`memory: project`).
+- **`planApproval`** — whether the plan must be approved by the user before implementation:
+  - `always` (default) — always;
+  - `on-questions` — only if the plan has open questions or the review left 🔴/🟡;
+    otherwise the skill shows a plan summary and continues immediately;
+  - `never` — do not ask: for open questions the variant recommended by the agent is
+    chosen, and the choice is recorded in the plan and the MR description. The skill still
+    stops if the review left a 🔴 or a question has no recommended variant.
 
-  С `on-questions` и `never` задача из трекера проходит до MR без единого вопроса
-  пользователю. Просьба пользователя в самом запросе («согласуй план», «не спрашивай»)
-  важнее настройки.
-- **`docs`** — словарь «тема → путь к документу». Агенты читают документ по своей теме:
-  `tests` — тестовый агент и ревьюер тестов, `quality` — команды
-  линтеров для ручного запуска, `workflow` — процесс задач и статусов. Можно добавлять
-  свои темы, их увидит агент планирования.
-- **`tests.command`** — базовая команда запуска тестов; к ней дописываются пути.
-  Если не задана, команда берётся из `docs.tests`.
-- **`quality`** — включает проверку качества кода: хуки плагина и скрипт
-  `hooks/quality-check.sh`, который скилл `develop` вызывает перед ревью и коммитом.
-  Без этого ключа проверки ничего не делают.
-  - `runner` — `auto` (через `ddev exec`, если в репозитории есть `.ddev/` и проект
-    запущен, иначе напрямую), `ddev` (только через DDEV; если он остановлен, проверка
-    считается недоступной) или `local`;
-  - `include` — шаблоны путей относительно корня репозитория, которые проверяются; по
-    умолчанию — все. Это шаблоны `case` в shell: `*` совпадает и с `/`, поэтому
-    `modules/*` захватывает все вложенные каталоги, включая `modules/contrib/…`;
-  - `exclude` — шаблоны путей, которые не проверяются, в том же синтаксисе. По умолчанию
-    `vendor/*`, `*/vendor/*`, `node_modules/*`, `*/node_modules/*`. Свой список заменяет
-    умолчание. Каталог `.claude/` не проверяется никогда;
-  - `extensions` — окончания имён проверяемых файлов без точки (`php`, `html.twig`); по
-    умолчанию — любые;
-  - `fix` — автоисправление, после каждой правки файла;
-  - `lint` — проверка стиля, после каждой правки файла, перед ответом и в скрипте;
-  - `analyze` — статический анализ, перед ответом и в скрипте.
+  With `on-questions` and `never`, a task from the tracker goes all the way to an MR
+  without a single question to the user. A request by the user in the prompt itself
+  ("approve the plan with me", "don't ask") takes precedence over the setting.
+- **`docs`** — a map "topic → path to a document". Agents read the document for their
+  topic: `tests` — the test agent and the test reviewer, `quality` — linter commands for
+  manual runs, `workflow` — the task and status process. You can add your own topics; the
+  planning agent will see them.
+- **`tests.command`** — base command for running tests; paths are appended to it.
+  If not set, the command is taken from `docs.tests`.
+- **`quality`** — enables code quality checks: the plugin hooks and the
+  `hooks/quality-check.sh` script that the `develop` skill calls before review and commit.
+  Without this key the checks do nothing.
+  - `runner` — `auto` (via `ddev exec` if the repository has `.ddev/` and the project is
+    running, otherwise directly), `ddev` (only via DDEV; if it is stopped, the check is
+    considered unavailable) or `local`;
+  - `include` — path patterns relative to the repository root that are checked; by
+    default all. These are shell `case` patterns: `*` also matches `/`, so `modules/*`
+    covers all nested directories, including `modules/contrib/…`;
+  - `exclude` — path patterns that are not checked, in the same syntax. By default
+    `vendor/*`, `*/vendor/*`, `node_modules/*`, `*/node_modules/*`. Your own list replaces
+    the default. The `.claude/` directory is never checked;
+  - `extensions` — endings of checked file names without the dot (`php`, `html.twig`); by
+    default any;
+  - `fix` — auto-fix, after each file edit;
+  - `lint` — style check, after each file edit, before the reply and in the script;
+  - `analyze` — static analysis, before the reply and in the script.
 
-  Команды — массивы аргументов (строка — ошибка конфигурации: проверки отключаются, хук
-  и ручной скрипт сообщают об этом); пути файлов дописываются в конец. Любую из трёх команд можно опустить.
-  Хук в конце ответа проверяет только файлы, которые сессия правила через Edit/Write:
-  постоянные незакоммиченные файлы разработчика не проверяются. Если инструмент не
-  запускается (нет бинарника, остановлен DDEV), проверка не блокирует работу, а сообщает,
-  что файлы не проверены. Инструменты не получают стандартный ввод.
-  В связанном worktree, где нет своего `.claude/taskflow.json` (файл не закоммичен),
-  используется файл из основного рабочего дерева. DDEV монтирует основное дерево, поэтому
-  в worktree `runner: "auto"` запускает инструменты напрямую, а `runner: "ddev"` считает
-  проверку недоступной.
+  Commands are argument arrays (a string is a configuration error: the checks are disabled,
+  and the hook and the manual script report it); file paths are appended at the end. Any of
+  the three commands can be omitted.
+  At the end of a reply the hook checks only the files that the session edited via
+  Edit/Write: the developer's permanent uncommitted files are not checked. If a tool fails
+  to start (no binary, DDEV stopped), the check does not block the work but reports that
+  the files were not checked. The tools do not receive standard input.
+  In a linked worktree that has no `.claude/taskflow.json` of its own (the file is not
+  committed), the file from the main working tree is used. DDEV mounts the main tree, so in
+  a worktree `runner: "auto"` runs the tools directly, and `runner: "ddev"` considers the
+  check unavailable.
 
 ## `.claude/taskflow.md`
 
-Свободный текст. Агенты читают его целиком, поэтому держите его коротким и пишите
-только то, чего нет в `CLAUDE.md` и документации проекта. Рекомендуемые разделы
-(любой можно опустить):
+Free text. Agents read it in full, so keep it short and write only what is not in the
+project's `CLAUDE.md` and documentation. A project may write this file in its own language
+and use equivalent section names in that language. Recommended sections (any can be
+omitted):
 
-- `## Общее` — правила, важные для любой задачи (например, «несколько сайтов на одном
-  коде: каждое изменение проверять для всех»).
-- `## План` — что агент планирования обязан учесть.
-- `## Рецензия плана нужна, если` — дополнительные признаки нетривиальной задачи.
-- `## Ревью` — проектные пункты чек-листа ревьюера (формат логов, соглашения по кешу…).
-- `## Тесты` — особенности тестов проекта, если их нет в `docs.tests`.
-- `## После MR` — что напомнить пользователю после создания MR.
+- `## General` — rules that matter for any task (for example, "several sites on one
+  codebase: check every change for all of them").
+- `## Plan` — what the planning agent must take into account.
+- `## Plan review is needed if` — additional signs of a non-trivial task.
+- `## Review` — project items for the reviewer's checklist (log format, cache
+  conventions…).
+- `## Tests` — project test specifics, if they are not in `docs.tests`.
+- `## After MR` — what to remind the user of after the MR is created.
 
-Пример для Drupal-проекта — `examples/drupal/` в репозитории плагина.
+An example for a Drupal project is `examples/drupal/` in the plugin repository.
