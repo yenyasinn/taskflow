@@ -1,0 +1,39 @@
+{
+  "stack": "drupal",
+  "tracker": {
+    "type": "gitlab",
+    "project": "group/project",
+    "statusLabels": {
+      "prefix": "Status: ",
+      "progress": "Status: Progress",
+      "review": "Status: Review",
+      "blocked": "Status: Blocked"
+    }
+  },
+  "git": {
+    "parentBranch": "master",
+    "branchFormat": "{issue}-{slug}",
+    "commitFormat": "#{issue}: {summary}",
+    "mrTitleFormat": "#{issue}: {summary}",
+    "mrDescription": "Changes\n\n{changes}"
+  },
+  "plansDir": ".claude/plans",
+  "docs": {
+    "tests": "docs/phpunit-test.md",
+    "quality": "docs/code-quality.md",
+    "workflow": "docs/task-workflow.md",
+    "translations": "docs/translations.md",
+    "logs": "docs/logs.md"
+  },
+  "tests": {
+    "command": "ddev exec ./vendor/bin/phpunit --configuration=./config/phpunit.xml"
+  },
+  "quality": {
+    "runner": "auto",
+    "include": ["modules/custom/*", "themes/custom/*"],
+    "extensions": ["php"],
+    "fix": ["./vendor/bin/phpcbf", "--standard=./config/phpcs.xml", "--no-colors"],
+    "lint": ["./vendor/bin/phpcs", "--standard=./config/phpcs.xml", "--no-colors"],
+    "analyze": ["./vendor/bin/phpstan", "analyze", "--configuration=config/phpstan.neon", "--no-progress", "--no-ansi"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "dev-tools",
+  "owner": {
+    "name": "taskflow"
+  },
+  "plugins": [
+    {
+      "name": "taskflow",
+      "source": "./",
+      "description": "Full task development cycle for any project: plan, implementation, tests, linters, review, merge request."
+    }
+  ],
+  "metadata": {
+    "description": "Development workflow plugins"
+  }
+}

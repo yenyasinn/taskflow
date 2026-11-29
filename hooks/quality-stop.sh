@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Stop: run .quality.lint and .quality.analyze on the files this session edited
+# (recorded by quality-file.sh) before Claude replies. Files the session did not
+# touch (e.g. a developer's permanent local changes) are never checked.
+# On violations the report goes back to Claude (exit 2), at most MAX_BLOCKS times
+# per user turn.
+input=$(cat)
+source "$(dirname "$0")/lib.sh"
+
+MAX_BLOCKS=3
+sid=$(echo "$input" | jq -r '.session_id // empty')
+active=$(echo "$input" | jq -r '.stop_hook_active // false')
+sdir=$(session_dir "$sid")
+
+# A new user turn starts: reset the block counter and drop stale sessions.
+if [ "$active" != "true" ]; then
+  echo 0 >"$sdir/blocks"
+  cleanup_sessions
+fi
+
+[ -s "$sdir/touched" ] || exit 0
+files=()
+while IFS= read -r f; do
+  [ -f "$f" ] && files+=("$f")
+done < <(sort -u "$sdir/touched")
+[ "${#files[@]}" -gt 0 ] || exit 0
+
+# Skip if the files, their contents and the configurations are unchanged since
+# the last successful check.
+configs=$(for f in "${files[@]}"; do r=$(repo_root_of "$f") && load_config "$r" && echo "$CONFIG"; done | sort -u)
+hash=$( { printf '%s\n' "${files[@]}"; cat "${files[@]}"; echo "$configs" | while IFS= read -r c; do cat "$c" 2>/dev/null; done; } | cksum | cut -d' ' -f1)
+[ "$(cat "$sdir/passed" 2>/dev/null)" = "$hash" ] && exit 0
+
+report=$(check_files "${files[@]}"); rc=$?
+
+if [ "$rc" -eq "$RC_OK" ]; then
+  echo "$hash" >"$sdir/passed"
+  exit 0
+fi
+if [ "$rc" -eq "$RC_UNAVAILABLE" ]; then
+  # Never block on a broken environment. Re-check on every stop (the tools may come
+  # back), but tell the user only once per file state.
+  [ "$(cat "$sdir/unavailable" 2>/dev/null)" = "$hash" ] && exit 0
+  echo "$hash" >"$sdir/unavailable"
+  jq -n --arg m "taskflow: code quality tools are unavailable, changed files were not checked. $(echo "$report" | head -3 | tr '\n' ' ')" \
+    '{systemMessage: $m}'
+  exit 0
+fi
+
+blocks=$(( $(cat "$sdir/blocks" 2>/dev/null || echo 0) + 1 ))
+echo "$blocks" >"$sdir/blocks"
+if [ "$blocks" -gt "$MAX_BLOCKS" ]; then
+  # Loop guard: after several failed attempts let Claude stop.
+  jq -n --arg m "taskflow: code quality check still fails after $MAX_BLOCKS fix attempts. Fix the violations manually before committing." \
+    '{systemMessage: $m}'
+  exit 0
+fi
+
+{
+  echo "Code quality check failed (attempt $blocks of $MAX_BLOCKS). Fix the violations in the files you changed:"
+  echo "$report"
+} >&2
+exit 2

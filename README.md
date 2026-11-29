@@ -1,0 +1,112 @@
+# taskflow — a Claude Code plugin for the full task development cycle
+
+[Русская версия](README.ru.md)
+
+A skill and three subagents that take a task from the issue tracker to a merge request in
+any repository:
+
+issue from GitLab/GitHub → branch from the parent branch → plan with three self-review
+rounds (and an independent review for non-trivial tasks) → plan approval (configurable) →
+implementation → tests → linters → agent code review, repeated until it is clean →
+commits → push and merge request → issue status labels.
+
+The skill and agent instructions are written in Russian.
+
+## Contents
+
+| Component | Name in Claude Code | Purpose |
+|---|---|---|
+| `skills/develop` | `/taskflow:develop` | the full task cycle |
+| `skills/init` | `/taskflow:init` | creates the project settings |
+| `agents/plan-architect.md` | `taskflow:plan-architect` | plan: draft, review, revision |
+| `agents/code-reviewer.md` | `taskflow:code-reviewer` | diff review, full or compact report |
+| `agents/test-writer.md` | `taskflow:test-writer` | unit and integration tests |
+| `hooks/` | — | linters after each edit, before each reply, and on demand |
+| `references/config.md` | — | project settings schema |
+| `references/stacks/drupal.md` | — | Drupal rules for planning, review and tests |
+| `examples/drupal/` | — | example settings for a Drupal project |
+
+## How the plugin learns about a project
+
+The plugin itself knows nothing about any project. Everything project-specific comes from
+two files in the repository (see [references/config.md](references/config.md), in Russian):
+
+- `.claude/taskflow.json` — tracker and status labels, parent branch, branch/commit/MR
+  formats, plan approval mode, test and linter commands;
+- `.claude/taskflow.md` — project rules for the agents: what the plan must consider,
+  extra review checks, test conventions, reminders after the MR.
+
+The agents also read the project's `CLAUDE.md` and the stack profile from
+`references/stacks/`.
+
+Without these files the skill falls back to auto-detection (tracker and project from
+`origin`, parent branch from `origin/HEAD`, stack from `composer.json`), does not change
+issue statuses, and the lint checks are off. Run `/taskflow:init` in a project to create
+the files.
+
+## Installation
+
+```bash
+claude plugin marketplace add <path to this repository>
+claude plugin install taskflow@dev-tools --scope user
+```
+
+The marketplace is a local directory, so edits to this repository take effect without
+reinstalling: in a new session or after `/reload-plugins`.
+
+GitLab requires the `gitlab` MCP server; GitHub requires the `gh` CLI.
+
+## Usage
+
+```
+/taskflow:init                  # once per project
+/taskflow:develop 1234          # issue number
+/taskflow:develop https://gitlab.example.com/group/project/-/issues/1234
+/taskflow:develop <task description in plain text>
+```
+
+## Plan approval
+
+`planApproval` in `.claude/taskflow.json` controls whether the skill asks the user to
+approve the plan:
+
+- `always` (default) — always ask;
+- `on-questions` — ask only if the plan has open questions or the review left issues;
+- `never` — do not ask; open questions are resolved with the option the planning agent
+  recommends, and the decisions are recorded in the plan and the MR description. The skill
+  still stops if the review left critical issues or a question has no recommended option.
+
+## Code quality checks
+
+Checks are enabled only in repositories whose `.claude/taskflow.json` has a `quality`
+section; elsewhere the hooks do nothing. Three commands can be configured:
+
+- `fix` — auto-fixer (e.g. phpcbf), runs after each edit of a file;
+- `lint` — style check (e.g. PHPCS), runs after each edit, before each reply, and in the
+  manual check;
+- `analyze` — static analysis (e.g. PHPStan), runs before each reply and in the manual
+  check.
+
+How they run:
+
+- the `develop` skill calls `hooks/quality-check.sh` with the task's files before review
+  and before committing. This is the real gate: the Stop hook fires only when a turn ends,
+  which can be after the push;
+- the Stop hook checks only the files the session edited, never a developer's unrelated
+  local changes;
+- each file is checked against the settings of the git repository it belongs to, so a
+  workspace with several repositories works;
+- a tool that cannot run (missing binary, DDEV stopped) is reported but never blocks work;
+- after three failed fix attempts in one turn, the Stop hook lets Claude stop.
+
+If the project already has its own lint hooks in `.claude/settings.json`, keep only one of
+the two.
+
+Requirements: `jq` and `git`. Compatible with bash 3.2 (macOS). Tests:
+`tests/hooks-test.sh`.
+
+## Agent memory
+
+The agents use `memory: project`, so they keep notes about the project in
+`.claude/agent-memory/` inside the repository. Add it to `.gitignore` together with the
+plans directory (`.claude/plans` by default).
