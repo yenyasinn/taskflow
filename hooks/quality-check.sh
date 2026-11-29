@@ -7,6 +7,7 @@
 # exclude/extensions are skipped.
 # Exit codes: 0 - passed or nothing to check; 1 - violations; 3 - a tool could
 # not run or the configuration is invalid (nothing failed); 2 - usage error.
+TASKFLOW_STRICT=1
 source "$(dirname "$0")/lib.sh"
 
 [ "$#" -gt 0 ] || { echo "usage: $(basename "$0") <file>..." >&2; exit 2; }

@@ -20,13 +20,14 @@ sid=$(echo "$input" | jq -r '.session_id // empty')
 # Paths of the edited files, one per line.
 edited_files() {
   local f patch
-  f=$(echo "$input" | jq -r '.tool_response.filePath // .tool_input.file_path // .tool_input.path // empty')
+  f=$(echo "$input" | jq -r '(.tool_response | if type == "object" then .filePath else empty end)
+    // (.tool_input | if type == "object" then (.file_path // .path) else empty end) // empty')
   if [ -n "$f" ]; then
     echo "$f"
     return
   fi
   patch=$(echo "$input" | jq -r '.tool_input | if type == "string" then . else (.command // .input // .patch // empty) end')
-  echo "$patch" | sed -n -e 's/^\*\*\* Add File: //p' -e 's/^\*\*\* Update File: //p' -e 's/^\*\*\* Move to: //p'
+  echo "$patch" | tr -d '\r' | sed -n -e 's/^\*\*\* Add File: //p' -e 's/^\*\*\* Update File: //p' -e 's/^\*\*\* Move to: //p'
 }
 
 CONTEXT=""
@@ -50,6 +51,12 @@ process_file() {
   echo "$abs" >>"$(session_dir "$sid")/touched"
 
   read_cmd fix
+  # fixScope "new": leave files that already exist in HEAD alone, so the fixer
+  # does not reformat a whole legacy file for a one-line change.
+  if [ "$(jq -r '.quality.fixScope // "all"' "$CONFIG")" = "new" ] \
+    && "${GIT[@]}" -C "$root" cat-file -e "HEAD:$rel" 2>/dev/null; then
+    CMD=()
+  fi
   if [ "${#CMD[@]}" -gt 0 ]; then
     before=$(cksum <"$abs")
     out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?

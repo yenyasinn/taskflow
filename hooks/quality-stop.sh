@@ -30,9 +30,21 @@ done < <(sort -u "$sdir/touched")
 
 # Skip if the files, their contents and the configurations are unchanged since
 # the last successful check.
-configs=$(for f in "${files[@]}"; do r=$(repo_root_of "$f") && load_config "$r" && echo "$CONFIG"; done | sort -u)
+configs=$(for f in "${files[@]}"; do
+  r=$(repo_root_of "$f") && load_config "$r" && { echo "$CONFIG"; config_inputs; }
+done | sort -u)
 hash=$( { printf '%s\n' "${files[@]}"; cat "${files[@]}"; echo "$configs" | while IFS= read -r c; do cat "$c" 2>/dev/null; done; } | cksum | cut -d' ' -f1)
 [ "$(cat "$sdir/passed" 2>/dev/null)" = "$hash" ] && exit 0
+
+# Nothing changed since the last block: the agent could not fix the violations
+# (e.g. old violations in a legacy file). Blocking again would only loop, also
+# where the runtime gives no stop_hook_active (Kimi). Tell the user once.
+if [ "$(cat "$sdir/blocked" 2>/dev/null)" = "$hash" ]; then
+  [ "$(cat "$sdir/blocked_told" 2>/dev/null)" = "$hash" ] && exit 0
+  echo "$hash" >"$sdir/blocked_told"
+  jq -n '{systemMessage: "taskflow: code quality violations remain in the edited files; the agent made no changes after the last report. Fix them or commit knowingly."}'
+  exit 0
+fi
 
 report=$(check_files "${files[@]}"); rc=$?
 
@@ -52,6 +64,7 @@ fi
 
 blocks=$(( $(cat "$sdir/blocks" 2>/dev/null || echo 0) + 1 ))
 echo "$blocks" >"$sdir/blocks"
+echo "$hash" >"$sdir/blocked"
 if [ "$blocks" -gt "$MAX_BLOCKS" ]; then
   # Loop guard: after several failed attempts let Claude stop.
   jq -n --arg m "taskflow: code quality check still fails after $MAX_BLOCKS fix attempts. Fix the violations manually before committing." \

@@ -91,8 +91,9 @@ All keys are optional.
   no task number, `{issue}` is removed together with adjacent separators (`#`, `-`, `: `).
 - **`git.mrDescription`** — MR description template, `{changes}` is the list of changes.
 - **`plansDir`** — where the planning agent saves plans. Default `.claude/plans`.
-  It is worth adding this directory to `.gitignore` together with `.claude/agent-memory/`,
-  where the plugin's agents store their project memory (`memory: project`).
+  It is worth adding this directory to `.gitignore`. In Claude Code the plugin's agents keep
+  their per-user project memory in `.claude/agent-memory-local/` (`memory: local`); it is
+  not meant to be committed either.
 - **`planApproval`** — whether the plan must be approved by the user before implementation:
   - `always` (default) — always;
   - `on-questions` — only if the plan has open questions or the review left 🔴/🟡;
@@ -125,20 +126,34 @@ All keys are optional.
   - `extensions` — endings of checked file names without the dot (`php`, `html.twig`); by
     default any;
   - `fix` — auto-fix, after each file edit;
+  - `fixScope` — which files the fixer may rewrite: `all` (default) or `new` (only files
+    that are not in `HEAD` yet). Use `new` in legacy code with many old violations, so
+    that a one-line edit does not reformat the whole file;
   - `lint` — style check, after each file edit, before the reply and in the script;
   - `analyze` — static analysis, before the reply and in the script.
 
-  Commands are argument arrays (a string is a configuration error: the checks are disabled,
-  and the hook and the manual script report it); file paths are appended at the end. Any of
-  the three commands can be omitted.
-  At the end of a reply the hook checks only the files that the session edited via
-  Edit/Write: the developer's permanent uncommitted files are not checked. If a tool fails
+  Commands, `include`, `exclude` and `extensions` are arrays of strings; a wrong type, an
+  unknown `runner`/`fixScope` value or invalid JSON is a configuration error: the checks are
+  disabled, the hook reports it and the manual script exits with code 3. File paths are
+  appended at the end of the commands. Any of the three commands can be omitted.
+  At the end of a reply the hook checks only the files that the session edited (Claude Code
+  Edit/Write/MultiEdit, Codex `apply_patch`, Kimi file tools): the developer's permanent
+  uncommitted files are not checked. It blocks again only after the files changed: if the
+  agent made no changes since the last report, the user gets a one-time message instead,
+  so old violations do not cause a loop. Changes to `.claude/taskflow.json` and to the
+  tools' rule files (files named in the command arguments, e.g. `--standard=phpcs.xml`,
+  and well-known ones like `phpstan.neon`) trigger a re-check. If a tool fails
   to start (no binary, DDEV stopped), the check does not block the work but reports that
   the files were not checked. The tools do not receive standard input.
   In a linked worktree that has no `.claude/taskflow.json` of its own (the file is not
   committed), the file from the main working tree is used. DDEV mounts the main tree, so in
   a worktree `runner: "auto"` runs the tools directly, and `runner: "ddev"` considers the
   check unavailable.
+
+**Security.** The hooks run the commands from `.claude/taskflow.json` of the repository
+you work in, without asking. Before working on a branch from someone else (for example, an
+external merge request) or in a repository you do not trust, check its
+`.claude/taskflow.json`.
 
 ## `.claude/taskflow.md`
 

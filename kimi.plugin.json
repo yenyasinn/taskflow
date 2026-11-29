@@ -16,18 +16,22 @@
     {
       "event": "PostToolUse",
       "matcher": "Edit|Write|MultiEdit|WriteFile|StrReplaceFile|apply_patch",
-      "command": "./hooks/quality-file.sh",
+      "command": "bash ./hooks/quality-file.sh",
       "timeout": 60
     },
     {
       "event": "Stop",
-      "command": "./hooks/quality-stop.sh",
+      "command": "bash ./hooks/quality-stop.sh",
       "timeout": 300
     },
     {
       "event": "UserPromptSubmit",
-      "command": "./hooks/quality-reset.sh",
+      "command": "bash ./hooks/quality-reset.sh",
       "timeout": 10
     }
-  ]
+  ],
+  "author": {
+    "name": "yenyasinn"
+  },
+  "license": "MIT"
 }

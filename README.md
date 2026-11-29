@@ -149,11 +149,24 @@ How they run:
 If the project already has its own lint hooks in `.claude/settings.json`, keep only one of
 the two.
 
+**Security:** the hooks run the commands from `.claude/taskflow.json` of the repository you
+work in, without asking. Before working on someone else's branch (e.g. an external merge
+request) or in a repository you do not trust, check that file.
+
+If the agent cannot fix the violations and makes no further changes, the Stop hook does not
+block again; you get a one-time message instead. In legacy code with many old violations,
+set `quality.fixScope` to `new` so the fixer does not reformat whole existing files.
+
 Requirements: `jq` and `git`. Compatible with bash 3.2 (macOS). Tests:
 `tests/hooks-test.sh`.
 
 ## Agent memory
 
-In Claude Code the agents use `memory: project`, so they keep notes about the project in
-`.claude/agent-memory/` inside the repository (Codex subagents have no memory). Add it to `.gitignore` together with the
-plans directory (`.claude/plans` by default).
+In Claude Code the agents use `memory: local`: each developer's notes about the project are
+kept in `.claude/agent-memory-local/` and are not meant to be committed (Codex and Kimi
+subagents have no memory). Add it to `.gitignore` together with the plans directory
+(`.claude/plans` by default).
+
+## License
+
+[MIT](LICENSE)

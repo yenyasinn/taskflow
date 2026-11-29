@@ -8,13 +8,22 @@
 #
 # Compatible with bash 3.2 (macOS default): no mapfile, no associative arrays.
 
-command -v jq >/dev/null 2>&1 || exit 0
-command -v git >/dev/null 2>&1 || exit 0
-
 # Exit codes of a check group.
 RC_OK=0
 RC_VIOLATIONS=1
 RC_UNAVAILABLE=3
+
+# Hooks silently do nothing without jq/git. The manual check (TASKFLOW_STRICT=1)
+# must not report success then: it exits with RC_UNAVAILABLE and a message.
+for _tool in jq git; do
+  if ! command -v "$_tool" >/dev/null 2>&1; then
+    if [ -n "${TASKFLOW_STRICT:-}" ]; then
+      echo "taskflow: $_tool is not installed, the quality check cannot run."
+      exit "$RC_UNAVAILABLE"
+    fi
+    exit 0
+  fi
+done
 
 GIT=(git -c core.quotePath=false)
 
@@ -32,20 +41,27 @@ repo_root_of() {
   "${GIT[@]}" -C "$(dirname "$1")" rev-parse --show-toplevel 2>/dev/null
 }
 
-# Prints the absolute common git directory (the main tree's .git) of a repository.
+# Prints an absolute git directory of a repository: --git-dir or --git-common-dir.
 # Works on git older than 2.31 (no --path-format).
-main_git_dir() {
+git_dir_abs() {
   local d
-  d=$("${GIT[@]}" -C "$1" rev-parse --git-common-dir 2>/dev/null) || return 1
+  d=$("${GIT[@]}" -C "$1" rev-parse "$2" 2>/dev/null) || return 1
   case "$d" in /*) ;; *) d="$1/$d" ;; esac
   (cd "$d" 2>/dev/null && pwd -P)
 }
 
+# Prints the absolute common git directory (the main tree's .git) of a repository.
+main_git_dir() {
+  git_dir_abs "$1" --git-common-dir
+}
+
 # True when a repository root is a linked worktree (not the main working tree).
+# A submodule has its own git dir equal to its common dir, so it is not one.
 is_linked_worktree() {
-  local common
-  common=$(main_git_dir "$1") || return 1
-  [ "$(dirname "$common")" != "$1" ]
+  local own common
+  own=$(git_dir_abs "$1" --git-dir) || return 1
+  common=$(git_dir_abs "$1" --git-common-dir) || return 1
+  [ "$own" != "$common" ]
 }
 
 # Loads the quality configuration of a repository root into CONFIG/QROOT.
@@ -58,19 +74,33 @@ load_config() {
   _RUNNER=""
   if [ ! -f "$CONFIG" ]; then
     # A linked worktree may lack an uncommitted config: use the main tree's one.
-    local common main
-    common=$(main_git_dir "$QROOT") || return 1
-    main=$(dirname "$common")
-    [ "$main" != "$QROOT" ] && [ -f "$main/.claude/taskflow.json" ] || return 1
+    is_linked_worktree "$QROOT" || return 1
+    local main
+    main=$(dirname "$(main_git_dir "$QROOT")")
+    [ -f "$main/.claude/taskflow.json" ] || return 1
     CONFIG="$main/.claude/taskflow.json"
+  fi
+  if ! jq empty "$CONFIG" >/dev/null 2>&1; then
+    CONFIG_ERROR="$CONFIG is not valid JSON. Quality checks are disabled until it is fixed."
+    return 1
   fi
   jq -e '.quality | type == "object"' "$CONFIG" >/dev/null 2>&1 || return 1
   local bad
   bad=$(jq -r '.quality | to_entries[]
-      | select((.key == "fix" or .key == "lint" or .key == "analyze") and (.value | type != "array"))
-      | .key' "$CONFIG" 2>/dev/null)
+      | select(.key == "fix" or .key == "lint" or .key == "analyze"
+               or .key == "include" or .key == "exclude" or .key == "extensions")
+      | select((.value | type != "array") or (.value | any(type != "string")))
+      | .key' "$CONFIG" 2>/dev/null | head -1)
   if [ -n "$bad" ]; then
-    CONFIG_ERROR="$CONFIG: quality.$(echo "$bad" | head -1) must be an array of arguments, e.g. [\"./vendor/bin/phpcs\", \"--standard=phpcs.xml\"]. Quality checks are disabled until it is fixed."
+    CONFIG_ERROR="$CONFIG: quality.$bad must be an array of strings, e.g. [\"./vendor/bin/phpcs\", \"--standard=phpcs.xml\"] or [\"src/*\"]. Quality checks are disabled until it is fixed."
+    return 1
+  fi
+  bad=$(jq -r '.quality | to_entries[]
+      | select((.key == "runner" and (.value | IN("auto", "ddev", "local") | not))
+               or (.key == "fixScope" and (.value | IN("all", "new") | not)))
+      | .key' "$CONFIG" 2>/dev/null | head -1)
+  if [ -n "$bad" ]; then
+    CONFIG_ERROR="$CONFIG: unknown value of quality.$bad. Quality checks are disabled until it is fixed."
     return 1
   fi
   return 0
@@ -83,6 +113,27 @@ read_cmd() {
   while IFS= read -r arg; do
     CMD+=("$arg")
   done < <(jq -r --arg k "$1" '.quality[$k] // [] | .[]' "$CONFIG")
+}
+
+# Prints existing files the quality tools read their rules from: files named in
+# command arguments (e.g. --standard=./config/phpcs.xml) and well-known config
+# files in QROOT. The Stop hook includes them in its "already checked" hash.
+config_inputs() {
+  local key arg v f
+  for key in fix lint analyze; do
+    read_cmd "$key"
+    for arg in "${CMD[@]}"; do
+      v="${arg#*=}"
+      case "$v" in /*) f="$v" ;; *) f="$QROOT/$v" ;; esac
+      [ -f "$f" ] && echo "$f"
+    done
+  done
+  for f in phpcs.xml phpcs.xml.dist .phpcs.xml phpstan.neon phpstan.neon.dist \
+    .eslintrc .eslintrc.json .eslintrc.js eslint.config.js eslint.config.mjs \
+    pyproject.toml setup.cfg .ruff.toml ruff.toml; do
+    [ -f "$QROOT/$f" ] && echo "$QROOT/$f"
+  done
+  return 0
 }
 
 # Checks that a path relative to QROOT is a file the configuration covers.
@@ -229,7 +280,14 @@ EOF
   return $result
 }
 
-SESSIONS_DIR="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/taskflow}/sessions"
+# Plugin data dir of the runtime, else a per-user cache dir (never a shared /tmp).
+if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
+  SESSIONS_DIR="$CLAUDE_PLUGIN_DATA/sessions"
+elif [ -n "${KIMI_CODE_HOME:-}" ]; then
+  SESSIONS_DIR="$KIMI_CODE_HOME/plugin-data/taskflow/sessions"
+else
+  SESSIONS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/taskflow/sessions"
+fi
 
 # Per-session state directory (files touched by Edit/Write, Stop hook counters).
 session_dir() {

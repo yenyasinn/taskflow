@@ -14,15 +14,15 @@ The skill works in Claude Code, Codex and Kimi Code. The differences are collect
 the terms from the first column are used. Codex and Kimi support is experimental.
 
 `<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
-`${CLAUDE_PLUGIN_ROOT}` (Codex and Kimi do not substitute the variable), `<root>` is the directory
-two levels above this file (`<root>/skills/develop/SKILL.md`).
+`${CLAUDE_PLUGIN_ROOT}` (the runtime does not substitute it), `<root>` is the directory two levels
+above this file (`<root>/skills/develop/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
 
 | Term | Claude Code | Codex | Kimi Code |
 |---|---|---|---|
-| **start the role agent `<role>`** | Agent tool, `subagent_type: "taskflow:<role>"`; if the name is not accepted, look up the exact one in the agent list | `spawn_agent` with `fork_turns: "none"` and a `task_name` like `<role>_<n>` (underscores instead of hyphens); begin the message with "Your role is described in `<root>/agents/<role>.md`: read the whole file and follow it, skip the frontmatter. Plugin root: `<root>`." | the `Agent` tool, `subagent_type` is the agent `<role>` from the list of available ones (may be named `taskflow:<role>`); in the assignment state "Plugin root: `<root>`." |
-| **lighter model** | `model: "sonnet"` | do not specify a model, `reasoning_effort: "medium"` | do not specify, the agent's model is not overridden |
+| **start the role agent `<role>`** | Agent tool, `subagent_type: "taskflow:<role>"`; if the name is not accepted, look up the exact one in the agent list | `spawn_agent` with `fork_turns: "none"` and a `task_name` like `<role>_<n>` (underscores instead of hyphens); begin the message with "Your role is described in `<root>/agents/<role>.md`: read the whole file and follow it, skip the frontmatter. Plugin root: `<root>`."; then wait for its final answer with `wait_agent` | the `Agent` tool, `subagent_type` is the agent `<role>` from the list of available ones (may be named `taskflow:<role>`); in the assignment state "Plugin root: `<root>`." |
+| **lighter model** | `model: "sonnet"` | not available: do not override the model or the reasoning effort | not available: the agent's model is not overridden |
 | **continue the same agent** | `SendMessage` by the agent id from the Agent tool response | `followup_task` with `target` = its `task_name`, then `wait_agent` | `Agent` with `resume` = the agent id from the previous response |
-| **ask multiple-choice questions** | `AskUserQuestion`: up to 4 questions with 2-4 options each | `request_user_input` if available (up to 3 questions); otherwise as text, end the turn and wait for the answer | `AskUserQuestion`: up to 4 questions with 2-4 options each |
+| **ask multiple-choice questions** | `AskUserQuestion`: up to 4 questions with 2-4 options each | `request_user_input` (only in Plan mode, up to 3 questions with 2-3 options); otherwise as text, end the turn and wait for the answer. An empty or missing answer is not an approval | `AskUserQuestion`: up to 4 questions with 2-4 options each |
 
 Agent roles: `plan-architect` (plan), `code-reviewer` (review), `test-writer` (tests).
 
@@ -34,6 +34,10 @@ it is needed for tests, quality checks, review and commits.
 
 ## Step 0: Project settings
 
+0. **Repository.** If the current directory is not inside a git repository (for example, a
+   workspace folder with several repositories), find the task's repository: by the project
+   in the task URL, or by the `origin` of the subdirectories. If it is ambiguous, ask the
+   user. Then work in that repository: run commands there and read its settings below.
 1. Read `.claude/taskflow.json` and `.claude/taskflow.md` in the repository root, if they
    exist. The schema and defaults are in `<root>/references/config.md`;
    read it if some key is unclear or there are no settings.
@@ -101,7 +105,7 @@ The branch is created before the plan, so that the plan is built against the cod
    git checkout --no-track -b <branch> origin/<parent>
    git config branch.<branch>.parentBranch <parent>
    ```
-   If the `<parent>` branch is not in `origin`, create it from the local `<parent>`; if that does not exist either —
+   If the `<parent>` branch is not in `origin`, create the task branch from the local `<parent>`; if that does not exist either —
    stop and ask the user.
 
    The branch name follows `git.branchFormat` (default `{issue}-{slug}`, for example
@@ -131,6 +135,9 @@ Wait for completion.
 - a "requirement → step" table covering the task items;
 - a "Round log" section with three self-check round entries.
 
+The plan may be written in another language; a heading or table with the same meaning in
+that language counts.
+
 If there is no log with three rounds, run drafting again: rounds cannot be added
 after the fact. If something else is missing (the status, the table, task items), call the agent with
 `Mode: fix-up` and the list of what is missing — this mode does not add review entries.
@@ -146,7 +153,7 @@ Review is needed if at least one of these holds:
 - a criterion from the "Plan review is needed if" section of `.claude/taskflow.md` holds
   (the project may write this file in another language, so sections with equivalent names in
   another language count too);
-- the plan is longer than ~8 KB or it still has blocking open questions.
+- the plan is longer than ~15 KB or it still has blocking open questions.
 
 If none holds, skip the stage and state in the summary "Independent plan review was skipped:
 the task is simple".
@@ -187,7 +194,9 @@ the agent's open questions with solution options. If there are more questions th
 tool accepts, ask the most important ones, and for the rest propose in the same message as text
 the decisions you will accept if the user does not object.
 
-**When you do not ask.** Show a short plan summary and the file path as plain text and
+**When you do not ask.** 🟡 findings left after the review (step 3.1) go into the plan as
+open questions with the option you choose, so they appear in the decisions below.
+Show a short plan summary and the file path as plain text and
 continue. For each open question choose the option the agent recommends and
 record the choice in the plan in a "Decisions made without approval" section (question → chosen option →
 why). List these decisions in the final report and in the MR description.
@@ -206,7 +215,7 @@ status").
 Implement the task according to the approved plan. Follow the project rules: `CLAUDE.md`,
 the documents it references, `.claude/taskflow.md` and the stack profile
 `<root>/references/stacks/<stack>.md` (the "General" and "Implementation" sections),
-if it exists. If behavior described in the project documentation changes, update the
+if it exists. Sections of `.claude/taskflow.md` may have equivalent names in another language. If behavior described in the project documentation changes, update the
 documentation.
 
 Keep adding to the task files list. Do not commit along the way: commits are made in step 8,
@@ -264,9 +273,13 @@ bash "<root>/hooks/quality-check.sh" <task files>
 
 The script runs `quality.lint` and `quality.analyze` on the files that the
 configuration covers. Exit code: `0` — the check passed or there is nothing to check, `1` — there are
-violations (fix them and run again), `3` — the tool failed to start (for example, DDEV is stopped
-or `vendor` is not installed): report this in the final report and do not present the check as
-passed.
+violations (fix them and run again), `3` — the check could not run: a tool failed to start (for
+example, DDEV is stopped or `vendor` is not installed), `.claude/taskflow.json` is invalid, or `jq`
+is missing. Report this in the final report and do not present the check as passed.
+
+Violations in lines you did not touch (old code) are not part of the task: do not rewrite
+unrelated code to fix them; mention them in the final report instead. If the fixer
+reformatted unrelated parts of a file, keep that out of the commit unless the project wants it.
 
 The plugin hooks additionally check every file after an edit (`quality.fix` and
 `quality.lint`; on success "taskflow: lint passed for …" appears in the context) and all
@@ -346,7 +359,8 @@ Push and MR:
    Do not add a line like `Closes #<number>` to the description: the task is closed by the project
    process, not automatically on merge.
 3. If the task comes from a tracker, move it to the "in review" status (see "Changing the task status").
-4. Carry out the reminders from the "After MR" section of `.claude/taskflow.md`, if it exists.
+4. Carry out the reminders from the "After MR" section of `.claude/taskflow.md` (or its
+   equivalent in another language), if it exists.
 5. Return the MR link to the user.
 
 ---

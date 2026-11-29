@@ -82,5 +82,5 @@ If the project already has its own linter hooks in `.claude/settings.json`, warn
 `quality` is set the plugin hooks will duplicate them — keep only one.
 
 Suggest adding to `.gitignore` the plans directory (`plansDir`, default `.claude/plans`)
-and the agent memory (`.claude/agent-memory/`), if they are not there, and ask whether to commit
+and the agent memory (`.claude/agent-memory-local/`), if they are not there, and ask whether to commit
 `.claude/taskflow.*` to the repository (usually yes: the settings are shared by the team).

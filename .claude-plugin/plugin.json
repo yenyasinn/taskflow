@@ -9,5 +9,9 @@
     "testing",
     "gitlab",
     "github"
-  ]
+  ],
+  "author": {
+    "name": "yenyasinn"
+  },
+  "license": "MIT"
 }

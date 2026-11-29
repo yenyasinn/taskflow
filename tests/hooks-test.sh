@@ -152,14 +152,96 @@ kimi_stop() {
     | "$HOOKS/quality-stop.sh" >"$TMP/out" 2>"$TMP/err"
 }
 kimi_stop; check "stop without stop_hook_active blocks (attempt 1)" 2 $? "attempt 1 of 3"
+echo "BAD 2" >src/k.php
 kimi_stop; check "counter is not reset without stop_hook_active" 2 $? "attempt 2 of 3"
-kimi_stop; kimi_stop; rc=$?
+echo "BAD 3" >src/k.php; kimi_stop; echo "BAD 4" >src/k.php; kimi_stop; rc=$?
 check "loop guard ends the loop without stop_hook_active" 0 $rc "still fails after 3"
+kimi_stop; check "unchanged files after a block: no new block" 0 $?
 jq -n '{session_id: "k1", hook_event_name: "UserPromptSubmit"}' | "$HOOKS/quality-reset.sh" >"$TMP/out" 2>"$TMP/err"
 check "reset hook succeeds" 0 $?
+echo "BAD 5" >src/k.php
 kimi_stop; check "new prompt resets the counter" 2 $? "attempt 1 of 3"
 echo ok >src/k.php
 kimi_stop; check "clean file passes" 0 $?
+
+echo "== input formats"
+config "$STD"; echo BAD >src/w.php
+jq -n --arg f "$REPO/src/w.php" '{session_id: "f1", cwd: "/", tool_name: "Write", tool_input: {file_path: "ignored.php"}, tool_response: {filePath: $f}}' \
+  | "$HOOKS/quality-file.sh" >"$TMP/out" 2>"$TMP/err"
+check "Write: tool_response.filePath wins" 2 $? "src/w.php"
+jq -n --arg f "$REPO/src/w.php" '{session_id: "f1", cwd: "/", tool_name: "MultiEdit", tool_input: {file_path: $f, edits: []}}' \
+  | "$HOOKS/quality-file.sh" >"$TMP/out" 2>"$TMP/err"
+check "MultiEdit file_path" 2 $? "src/w.php"
+jq -n '{session_id: "f1", tool_name: "Edit", tool_input: {file_path: "src/w.php"}}' \
+  | (cd "$TMP" && CLAUDE_PROJECT_DIR="$REPO" "$HOOKS/quality-file.sh") >"$TMP/out" 2>"$TMP/err"
+check "no cwd: CLAUDE_PROJECT_DIR fallback" 2 $? "src/w.php"
+jq -n --arg c "$REPO" '{session_id: "f1", cwd: $c, tool_name: "apply_patch", tool_input: "*** Begin Patch\n*** Update File: src/w.php\n*** End Patch"}' \
+  | "$HOOKS/quality-file.sh" >"$TMP/out" 2>"$TMP/err"
+check "string tool_input patch" 2 $? "src/w.php"
+check_absent "no jq error leaks to the agent" "Cannot index"
+patch_hook "$(printf '*** Begin Patch\r\n*** Update File: %s\r\n*** End Patch\r\n' "$REPO/src/w.php")"
+check "CRLF patch with an absolute path" 2 $? "src/w.php"
+echo ok >src/w.php
+config '{"quality":{"runner":"local","include":["src/*"],"fix":["./bin/fix"]}}'
+echo FIXME >src/fo.php
+file_hook "$REPO/src/fo.php"; check "fix-only config" 0 $? "rewrote src/fo.php"
+grep -q fixed src/fo.php && pass "fix-only: fixer ran" || fail "fix-only: fixer did not run"
+echo FIXME >src/tracked.php; git add src/tracked.php; git -c user.email=t@t -c user.name=t commit -q -m tracked
+config '{"quality":{"runner":"local","include":["src/*"],"fixScope":"new","fix":["./bin/fix"],"lint":["./bin/lint"]}}'
+echo "FIXME 2" >src/tracked.php; echo FIXME >src/new.php
+file_hook "$REPO/src/tracked.php"; check "fixScope new: tracked file passes lint" 0 $?
+grep -q FIXME src/tracked.php && pass "fixScope new: tracked file not fixed" || fail "fixScope new: tracked file was fixed"
+file_hook "$REPO/src/new.php"; grep -q fixed src/new.php && pass "fixScope new: new file fixed" || fail "fixScope new: new file not fixed"
+rm -f src/fo.php src/new.php
+
+echo "== config validation"
+config '{"quality":{"lint":["./bin/lint"],}}'
+manual src/a.php; check "invalid JSON: manual check exit 3" 3 $? "not valid JSON"
+file_hook "$REPO/src/a.php"; check "invalid JSON: file hook reports, no block" 0 $? "not valid JSON"
+config '{"quality":{"include":"src/*","lint":["./bin/lint"]}}'
+manual src/a.php; check "include as a string: exit 3" 3 $? "quality.include must be an array"
+config '{"quality":{"extensions":["php",1],"lint":["./bin/lint"]}}'
+manual src/a.php; check "non-string extension: exit 3" 3 $? "quality.extensions must be an array"
+config '{"quality":{"runner":"docker","lint":["./bin/lint"]}}'
+manual src/a.php; check "unknown runner: exit 3" 3 $? "unknown value of quality.runner"
+NOJQ="$TMP/nojq"; mkdir -p "$NOJQ"
+for t in bash git sed grep cksum sort cut tr dirname basename cat head mkdir find touch rm env wc; do
+  p=$(command -v "$t") && ln -sf "$p" "$NOJQ/$t"
+done
+config "$STD"
+(cd "$REPO" && PATH="$NOJQ" "$HOOKS/quality-check.sh" src/a.php) >"$TMP/out" 2>"$TMP/err"
+check "no jq: manual check exit 3" 3 $? "jq is not installed"
+jq -n --arg f "$REPO/src/a.php" '{tool_input: {file_path: $f}}' >"$TMP/in.json"
+PATH="$NOJQ" "$HOOKS/quality-file.sh" <"$TMP/in.json" >"$TMP/out" 2>"$TMP/err"
+check "no jq: file hook is a no-op" 0 $?
+
+echo "== tool configuration changes"
+rm -rf "$CLAUDE_PLUGIN_DATA"
+echo '<rules/>' >rules.xml
+config '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/lint","--standard=./rules.xml"]}}'
+echo ok >src/r.php; file_hook "$REPO/src/r.php" r1
+stop_hook false r1; check "clean with custom rules" 0 $?
+: >bin/lint.args; stop_hook false r1
+[ -s bin/lint.args ] && fail "re-run without changes" || pass "unchanged rules: skipped"
+echo '<rules v="2"/>' >rules.xml; stop_hook false r1
+[ -s bin/lint.args ] && pass "changed rules file: re-checked" || fail "rules change ignored"
+rm -f src/r.php rules.xml
+
+echo "== mixed results across repositories"
+MX="$TMP/mixed"; mkdir -p "$MX"; make_repo "$MX/a"; make_repo "$MX/b"
+echo '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/lint"]}}' >"$MX/a/.claude/taskflow.json"
+echo '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/missing"]}}' >"$MX/b/.claude/taskflow.json"
+echo BAD >"$MX/a/src/x.php"; echo ok >"$MX/b/src/y.php"
+(cd "$MX" && "$HOOKS/quality-check.sh" a/src/x.php b/src/y.php) >"$TMP/out" 2>"$TMP/err"
+check "violations beat an unavailable tool" 1 $? "BAD found"
+
+echo "== manifests"
+ROOTDIR="$(cd "$HOOKS/.." && pwd)"
+for s in $(jq -r '.hooks[][] | .hooks[] | .command' "$ROOTDIR/hooks/hooks.json" | grep -o 'hooks/[a-z-]*\.sh'; \
+           jq -r '.hooks[].command' "$ROOTDIR/kimi.plugin.json" | grep -o 'hooks/[a-z-]*\.sh'); do
+  [ -f "$ROOTDIR/$s" ] && pass "manifest script exists: $s" || fail "missing script: $s"
+done
+jq -r '.hooks[].command' "$ROOTDIR/kimi.plugin.json" | grep -qv '^bash ' && fail "kimi hook not run via bash" || pass "kimi hooks run via bash"
 
 echo "== multi-repo workspace"
 WS="$TMP/ws"; mkdir -p "$WS"; make_repo "$WS/sub"
@@ -175,9 +257,15 @@ file_hook "$REPO/src/a.php" s2
 echo BAD >src/a.php
 stop_hook false s2; check "touched file violation blocks (attempt 1)" 2 $? "attempt 1 of 3"
 check_absent "untouched developer file not reported" "dev-local"
-stop_hook true s2; check "attempt 2" 2 $? "attempt 2 of 3"
-stop_hook true s2; stop_hook true s2; rc=$?
-check "loop guard lets Claude stop" 0 $rc "still fails after 3"; check_json "loop guard output is valid JSON"
+stop_hook true s2; check "no change since the block: no new block, user told" 0 $? "violations remain"
+check_json "no-change message is valid JSON"
+stop_hook true s2; check "no change again: silent" 0 $?
+check_absent "no-change message only once" "violations remain"
+echo "BAD 2" >src/a.php
+stop_hook true s2; check "attempt 2 after a change" 2 $? "attempt 2 of 3"
+echo "BAD 3" >src/a.php; stop_hook true s2; echo "BAD 4" >src/a.php; stop_hook true s2; rc=$?
+check "loop guard lets the agent stop" 0 $rc "still fails after 3"; check_json "loop guard output is valid JSON"
+echo "BAD 5" >src/a.php
 stop_hook false s2; check "new turn resets the counter" 2 $? "attempt 1 of 3"
 stop_hook false s3; check "other session is isolated" 0 $?
 echo ok >src/a.php
@@ -193,7 +281,6 @@ stop_hook false s2; check "unavailable analyzer: no block, system message" 0 $? 
 check_json "unavailable output is valid JSON"
 stop_hook false s2; check "unavailable reported once per file state" 0 $?
 check_absent "no repeated message" "unavailable"
-config "$STD"; echo BAD >src/a.php; echo ok >src/a.php
 config '{"quality":{"runner":"local","include":["src/*"],"analyze":["./bin/lint"]}}'; echo BAD >src/a.php
 stop_hook false s2; check "re-checked once the tool is back" 2 $? "BAD found"
 echo ok >src/a.php
@@ -256,6 +343,14 @@ grep -qF 'src/d$HOME`x`.php' bin/lint.args && pass "special characters passed li
 touch .ddev/stopped
 config '{"quality":{"runner":"ddev","include":["src/*"],"lint":["./bin/lint"]}}'
 file_hook "$REPO/src/a.php"; check "runner ddev with stopped project does not block" 0 $? "DDEV project is not running"
+rm -f .ddev/stopped
+SUBSRC="$TMP/subsrc"; make_repo "$SUBSRC"
+echo '{"quality":{"runner":"ddev","include":["src/*"],"lint":["./bin/lint"]}}' >"$SUBSRC/.claude/taskflow.json"
+mkdir -p "$SUBSRC/.ddev"; touch "$SUBSRC/.ddev/config.yaml"
+git -C "$SUBSRC" add -A; git -C "$SUBSRC" -c user.email=t@t -c user.name=t commit -q -m sub
+git -c protocol.file.allow=always submodule add -q "$SUBSRC" mod >/dev/null 2>&1
+mkdir -p mod/src && echo BAD >mod/src/s.php
+file_hook "$REPO/mod/src/s.php"; check "submodule is not treated as a linked worktree" 2 $? "BAD found"
 
 echo
 [ $fails -eq 0 ] && echo "All tests passed" || { echo "$fails test(s) failed"; exit 1; }
