@@ -1,4 +1,4 @@
-# taskflow — a Claude Code plugin for the full task development cycle
+# taskflow — a Claude Code and Codex plugin for the full task development cycle
 
 [Русская версия](README.ru.md)
 
@@ -14,17 +14,17 @@ The skill and agent instructions are written in Russian.
 
 ## Contents
 
-| Component | Name in Claude Code | Purpose |
-|---|---|---|
-| `skills/develop` | `/taskflow:develop` | the full task cycle |
-| `skills/init` | `/taskflow:init` | creates the project settings |
-| `agents/plan-architect.md` | `taskflow:plan-architect` | plan: draft, review, revision |
-| `agents/code-reviewer.md` | `taskflow:code-reviewer` | diff review, full or compact report |
-| `agents/test-writer.md` | `taskflow:test-writer` | unit and integration tests |
-| `hooks/` | — | linters after each edit, before each reply, and on demand |
-| `references/config.md` | — | project settings schema |
-| `references/stacks/drupal.md` | — | Drupal rules for planning, review and tests |
-| `examples/drupal/` | — | example settings for a Drupal project |
+| Component | Claude Code | Codex | Purpose |
+|---|---|---|---|
+| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | the full task cycle |
+| `skills/init` | `/taskflow:init` | `$taskflow:init` | creates the project settings |
+| `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plan: draft, review, revision, fix-up |
+| `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | diff review, full or compact report |
+| `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | unit and integration tests |
+| `hooks/` | — | — | linters after each edit, before each reply, and on demand |
+| `references/config.md` | — | — | project settings schema |
+| `references/stacks/drupal.md` | — | — | Drupal rules for planning, review and tests |
+| `examples/drupal/` | — | — | example settings for a Drupal project |
 
 ## How the plugin learns about a project
 
@@ -65,6 +65,29 @@ GitLab requires the `gitlab` MCP server; GitHub requires the `gh` CLI.
 /taskflow:develop <task description in plain text>
 ```
 
+## Codex (experimental)
+
+The same repository also works as a Codex plugin: Codex reads the Claude-compatible
+marketplace in `.claude-plugin/`.
+
+```bash
+codex plugin marketplace add <path to this repository>   # or: yenyasinn/taskflow
+codex plugin add taskflow@yenyasinn
+```
+
+Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`).
+
+Differences from Claude Code:
+
+- Codex copies the plugin into its cache, so run `codex plugin add taskflow@yenyasinn`
+  again after changing the repository;
+- plugin hooks run only after you review and trust them in `/hooks`;
+- Codex does not load plugin agents. The skill starts a plain subagent (`spawn_agent`) and
+  tells it to follow the role file `agents/<role>.md`. The agents have no memory there;
+- multiple-choice questions use `request_user_input` when available, otherwise plain text.
+
+Not yet tested end to end in a live Codex session.
+
 ## Plan approval
 
 `planApproval` in `.claude/taskflow.json` controls whether the skill asks the user to
@@ -97,7 +120,7 @@ How they run:
 - each file is checked against the settings of the git repository it belongs to, so a
   workspace with several repositories works;
 - a tool that cannot run (missing binary, DDEV stopped) is reported but never blocks work;
-- after three failed fix attempts in one turn, the Stop hook lets Claude stop.
+- after three failed fix attempts in one turn, the Stop hook lets the agent stop.
 
 If the project already has its own lint hooks in `.claude/settings.json`, keep only one of
 the two.
@@ -107,6 +130,6 @@ Requirements: `jq` and `git`. Compatible with bash 3.2 (macOS). Tests:
 
 ## Agent memory
 
-The agents use `memory: project`, so they keep notes about the project in
-`.claude/agent-memory/` inside the repository. Add it to `.gitignore` together with the
+In Claude Code the agents use `memory: project`, so they keep notes about the project in
+`.claude/agent-memory/` inside the repository (Codex subagents have no memory). Add it to `.gitignore` together with the
 plans directory (`.claude/plans` by default).

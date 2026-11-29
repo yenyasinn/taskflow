@@ -41,6 +41,12 @@ stop_hook() {
     | "$HOOKS/quality-stop.sh" >"$TMP/out" 2>"$TMP/err"
 }
 manual() { (cd "$REPO" && "$HOOKS/quality-check.sh" "$@") >"$TMP/out" 2>"$TMP/err"; }
+# patch_hook <patch text> [session] [cwd]: Codex apply_patch event
+patch_hook() {
+  jq -n --arg p "$1" --arg s "${2:-s1}" --arg c "${3:-$REPO}" \
+    '{session_id: $s, cwd: $c, tool_name: "apply_patch", tool_input: {command: $p}}' \
+    | "$HOOKS/quality-file.sh" >"$TMP/out" 2>"$TMP/err"
+}
 
 # Fake tools: lint fails on files containing BAD and logs its arguments;
 # fix replaces FIXME with fixed.
@@ -106,6 +112,34 @@ config '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/missing-
 file_hook "$REPO/src/a.php"; check "missing linter does not block" 0 $? "linter unavailable"
 config '{"quality":{"runner":"local","include":["src/*"],"lint":["no-such-tool-xyz"]}}'
 file_hook "$REPO/src/a.php"; check "missing command on PATH does not block" 0 $? "linter unavailable"
+
+echo "== Codex apply_patch"
+config "$STD"
+echo ok >src/p1.php; echo BAD >src/p2.php
+patch_hook "*** Begin Patch
+*** Update File: src/p1.php
+@@
+-x
++ok
+*** Add File: src/p2.php
++BAD
+*** End Patch"; check "patch: violation in the second file blocks" 2 $? "src/p2.php"
+check_absent "patch: clean file not reported as violation" "src/p1.php still has"
+echo ok >src/p2.php
+patch_hook "*** Begin Patch
+*** Update File: src/p1.php
+*** Update File: src/p2.php
+*** End Patch"; check "patch: two clean files pass" 0 $? "lint passed for src/p2.php"
+check_json "patch: output is valid JSON"
+echo BAD >src/moved.php
+patch_hook "*** Begin Patch
+*** Update File: src/old.php
+*** Move to: src/moved.php
+*** End Patch"; check "patch: moved file checked at its new path" 2 $? "src/moved.php"
+rm -f src/moved.php
+patch_hook "*** Begin Patch
+*** Delete File: src/gone.php
+*** End Patch"; check "patch: deletion only is a no-op" 0 $?
 
 echo "== multi-repo workspace"
 WS="$TMP/ws"; mkdir -p "$WS"; make_repo "$WS/sub"

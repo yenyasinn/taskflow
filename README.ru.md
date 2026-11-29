@@ -1,4 +1,4 @@
-# taskflow — плагин Claude Code для полного цикла разработки задачи
+# taskflow — плагин Claude Code и Codex для полного цикла разработки задачи
 
 [English version](README.md)
 
@@ -12,17 +12,17 @@
 
 ## Состав
 
-| Компонент | Имя в Claude Code | Что делает |
-|---|---|---|
-| `skills/develop` | `/taskflow:develop` | полный цикл задачи |
-| `skills/init` | `/taskflow:init` | создаёт настройки проекта |
-| `agents/plan-architect.md` | `taskflow:plan-architect` | план: составление, рецензия, доработка |
-| `agents/code-reviewer.md` | `taskflow:code-reviewer` | ревью диффа, полный и компактный отчёт |
-| `agents/test-writer.md` | `taskflow:test-writer` | модульные и интеграционные тесты |
-| `hooks/` | — | линтеры после правки, перед ответом и по запросу |
-| `references/config.md` | — | схема настроек проекта |
-| `references/stacks/drupal.md` | — | правила Drupal для плана, ревью и тестов |
-| `examples/drupal/` | — | пример настроек Drupal-проекта |
+| Компонент | Claude Code | Codex | Что делает |
+|---|---|---|---|
+| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | полный цикл задачи |
+| `skills/init` | `/taskflow:init` | `$taskflow:init` | создаёт настройки проекта |
+| `agents/plan-architect.md` | `taskflow:plan-architect` | файл роли для субагента | план: составление, рецензия, доработка, исправление |
+| `agents/code-reviewer.md` | `taskflow:code-reviewer` | файл роли для субагента | ревью диффа, полный и компактный отчёт |
+| `agents/test-writer.md` | `taskflow:test-writer` | файл роли для субагента | модульные и интеграционные тесты |
+| `hooks/` | — | — | линтеры после правки, перед ответом и по запросу |
+| `references/config.md` | — | — | схема настроек проекта |
+| `references/stacks/drupal.md` | — | — | правила Drupal для плана, ревью и тестов |
+| `examples/drupal/` | — | — | пример настроек Drupal-проекта |
 
 ## Как плагин узнаёт о проекте
 
@@ -61,6 +61,29 @@ claude plugin install taskflow@yenyasinn --scope user
 /taskflow:develop <описание задачи текстом>
 ```
 
+## Codex (экспериментально)
+
+Тот же репозиторий работает и как плагин Codex: Codex читает маркетплейс в формате
+Claude из `.claude-plugin/`.
+
+```bash
+codex plugin marketplace add <путь к этому репозиторию>   # или: yenyasinn/taskflow
+codex plugin add taskflow@yenyasinn
+```
+
+Скилл вызывается как `$taskflow:develop 1234` (или `$taskflow:init`).
+
+Отличия от Claude Code:
+
+- Codex копирует плагин в свой кеш, поэтому после правок в репозитории снова выполните
+  `codex plugin add taskflow@yenyasinn`;
+- хуки плагина запускаются только после того, как вы просмотрите и одобрите их в `/hooks`;
+- агентов из плагина Codex не загружает. Скилл запускает обычного субагента
+  (`spawn_agent`) и велит ему следовать файлу роли `agents/<роль>.md`. Памяти у агентов там нет;
+- вопросы с вариантами задаются через `request_user_input`, если он доступен, иначе текстом.
+
+Сквозной прогон в живой сессии Codex ещё не проводился.
+
 ## Согласование плана
 
 Ключ `planApproval` в `.claude/taskflow.json` задаёт, спрашивать ли пользователя:
@@ -93,7 +116,7 @@ claude plugin install taskflow@yenyasinn --scope user
   работает и рабочая папка с несколькими репозиториями;
 - если инструмент не запускается (нет бинарника, остановлен DDEV), проверка сообщает об
   этом, но не блокирует работу;
-- после трёх неудачных попыток исправления за один ход хук `Stop` даёт Claude закончить
+- после трёх неудачных попыток исправления за один ход хук `Stop` даёт агенту закончить
   ответ.
 
 Если в проекте уже есть свои хуки линтеров в `.claude/settings.json`, оставьте что-то одно.
@@ -102,6 +125,6 @@ claude plugin install taskflow@yenyasinn --scope user
 
 ## Память агентов
 
-Агенты используют `memory: project`, то есть хранят заметки о проекте в
-`.claude/agent-memory/` внутри репозитория. Добавьте этот каталог в `.gitignore` вместе с
+В Claude Code агенты используют `memory: project`, то есть хранят заметки о проекте в
+`.claude/agent-memory/` внутри репозитория (у субагентов Codex памяти нет). Добавьте этот каталог в `.gitignore` вместе с
 каталогом планов (по умолчанию `.claude/plans`).

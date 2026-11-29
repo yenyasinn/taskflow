@@ -1,63 +1,85 @@
 #!/usr/bin/env bash
-# PostToolUse (Edit|Write|MultiEdit): run .quality.fix and .quality.lint on the
-# edited file and remember it for the Stop hook.
-#  - violations the fixer could not fix: stderr + exit 2 (Claude must fix them);
-#  - success: additionalContext "lint passed", so Claude can tell the hook ran;
+# PostToolUse (file edits): run .quality.fix and .quality.lint on each edited file
+# and remember the files for the Stop hook.
+#  - Claude Code: Edit/Write/MultiEdit give the path in tool_input.file_path;
+#  - Codex: apply_patch gives a patch in tool_input.command, one or more files
+#    in "*** Add File: <path>", "*** Update File: <path>", "*** Move to: <path>".
+# Results:
+#  - violations the fixer could not fix: stderr + exit 2 (the agent must fix them);
+#  - success: additionalContext "lint passed", so the agent can tell the hook ran;
 #  - a tool that cannot run: additionalContext, exit 0 (never blocks).
 input=$(cat)
 source "$(dirname "$0")/lib.sh"
 
-file=$(echo "$input" | jq -r '.tool_response.filePath // .tool_input.file_path // empty')
-[ -n "$file" ] || exit 0
 cwd=$(echo "$input" | jq -r '.cwd // empty')
-abs=$(abs_path "$file" "${cwd:-${CLAUDE_PROJECT_DIR:-$PWD}}") || exit 0
-root=$(repo_root_of "$abs") || exit 0
+base="${cwd:-${CLAUDE_PROJECT_DIR:-$PWD}}"
+sid=$(echo "$input" | jq -r '.session_id // empty')
 
-context() {
-  jq -n --arg c "$1" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $c}}'
+# Paths of the edited files, one per line.
+edited_files() {
+  local f patch
+  f=$(echo "$input" | jq -r '.tool_response.filePath // .tool_input.file_path // empty')
+  if [ -n "$f" ]; then
+    echo "$f"
+    return
+  fi
+  patch=$(echo "$input" | jq -r '.tool_input | if type == "string" then . else (.command // .input // .patch // empty) end')
+  echo "$patch" | sed -n -e 's/^\*\*\* Add File: //p' -e 's/^\*\*\* Update File: //p' -e 's/^\*\*\* Move to: //p'
 }
 
-if ! load_config "$root"; then
-  [ -z "$CONFIG_ERROR" ] || context "taskflow: $CONFIG_ERROR"
-  exit 0
-fi
-rel="${abs#"$root"/}"
-is_checked "$rel" || exit 0
+CONTEXT=""
+ERRORS=""
 
-# Remember the file for the Stop hook of this session.
-sid=$(echo "$input" | jq -r '.session_id // empty')
-echo "$abs" >>"$(session_dir "$sid")/touched"
+context_add() { CONTEXT="${CONTEXT}${CONTEXT:+ }$1"; }
 
-note=""
-read_cmd fix
-if [ "${#CMD[@]}" -gt 0 ]; then
-  before=$(cksum <"$abs")
-  out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
-  if is_unavailable_rc "$rc"; then
-    note="taskflow: fixer unavailable: $(echo "$out" | filter_noise | head -1). "
-  elif [ "$before" != "$(cksum <"$abs")" ]; then
-    note="taskflow: the fixer rewrote $rel; re-read it before the next edit. "
+# Checks one file; appends to CONTEXT or ERRORS.
+process_file() {
+  local abs root rel out rc before note=""
+  abs=$(abs_path "$1" "$base") || return 0
+  root=$(repo_root_of "$abs") || return 0
+  if ! load_config "$root"; then
+    [ -z "$CONFIG_ERROR" ] || context_add "taskflow: $CONFIG_ERROR"
+    return 0
   fi
-fi
+  rel="${abs#"$root"/}"
+  is_checked "$rel" || return 0
 
-read_cmd lint
-if [ "${#CMD[@]}" -eq 0 ]; then
-  [ -z "$note" ] || context "$note"
-  exit 0
-fi
-out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
-if [ "$rc" -eq 0 ]; then
-  context "${note}taskflow: lint passed for $rel."
-  exit 0
-fi
-if is_unavailable_rc "$rc"; then
-  context "${note}taskflow: linter unavailable, $rel was not checked: $(echo "$out" | filter_noise | head -1)"
-  exit 0
-fi
+  # Remember the file for the Stop hook of this session.
+  echo "$abs" >>"$(session_dir "$sid")/touched"
 
-{
-  [ -z "$note" ] || echo "$note"
-  echo "Lint: $rel still has violations that could not be fixed automatically:"
-  echo "$out" | filter_noise
-} >&2
-exit 2
+  read_cmd fix
+  if [ "${#CMD[@]}" -gt 0 ]; then
+    before=$(cksum <"$abs")
+    out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
+    if is_unavailable_rc "$rc"; then
+      note="taskflow: fixer unavailable: $(echo "$out" | filter_noise | head -1)."
+    elif [ "$before" != "$(cksum <"$abs")" ]; then
+      note="taskflow: the fixer rewrote $rel; re-read it before the next edit."
+    fi
+  fi
+  [ -z "$note" ] || context_add "$note"
+
+  read_cmd lint
+  [ "${#CMD[@]}" -gt 0 ] || return 0
+  out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    context_add "taskflow: lint passed for $rel."
+  elif is_unavailable_rc "$rc"; then
+    context_add "taskflow: linter unavailable, $rel was not checked: $(echo "$out" | filter_noise | head -1)"
+  else
+    ERRORS="${ERRORS}Lint: $rel still has violations that could not be fixed automatically:
+$(echo "$out" | filter_noise)
+"
+  fi
+}
+
+while IFS= read -r f; do
+  [ -n "$f" ] && process_file "$f"
+done < <(edited_files)
+
+if [ -n "$ERRORS" ]; then
+  { [ -z "$CONTEXT" ] || echo "$CONTEXT"; printf '%s' "$ERRORS"; } >&2
+  exit 2
+fi
+[ -z "$CONTEXT" ] || jq -n --arg c "$CONTEXT" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $c}}'
+exit 0

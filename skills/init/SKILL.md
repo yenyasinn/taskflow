@@ -5,10 +5,14 @@ description: "Настроить проект для taskflow: изучить р
 
 # Настройка проекта для taskflow
 
+`<root>` — корень плагина: `${CLAUDE_PLUGIN_ROOT}`. Если здесь видно буквально
+`${CLAUDE_PLUGIN_ROOT}` (Codex не подставляет переменную), `<root>` — каталог на два уровня
+выше этого файла (`<root>/skills/init/SKILL.md`).
+
 Цель — создать в корне репозитория `.claude/taskflow.json` и, если есть что сказать,
-`.claude/taskflow.md`. Схема и смысл ключей — в `${CLAUDE_PLUGIN_ROOT}/references/config.md`;
+`.claude/taskflow.md`. Схема и смысл ключей — в `<root>/references/config.md`;
 прочитай её первой. Пример заполненных файлов для Drupal-проекта —
-`${CLAUDE_PLUGIN_ROOT}/examples/drupal/`.
+`<root>/examples/drupal/`.
 
 Если файлы уже есть, не перезаписывай их: покажи, что предлагаешь изменить, и правь
 точечно после согласия пользователя. Во время изучения проекта ничего в нём не меняй.
@@ -24,7 +28,7 @@ description: "Настроить проект для taskflow: изучить р
   (`git branch -r --sort=-committerdate | head -30`) → форматы коммитов и веток;
 - стек: `composer.json`, `package.json`, `pyproject.toml`, `go.mod` и т.п.;
   `drupal/core*` → `stack: "drupal"`. Список профилей — каталог
-  `${CLAUDE_PLUGIN_ROOT}/references/stacks/`;
+  `<root>/references/stacks/`;
 - `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` → документы о тестах, качестве кода,
   процессе задач (`docs.*`);
 - конфиги линтеров и тестов (`phpcs.xml*`, `phpstan.neon*`, `phpunit.xml*`, `.eslintrc*`,
@@ -62,8 +66,9 @@ description: "Настроить проект для taskflow: изучить р
 Нерабочую команду не включай, а упомяни в отчёте. Команды запускай через `ddev exec`, если
 проект в DDEV.
 
-Покажи пользователю оба черновика и **одним вызовом `AskUserQuestion`** (до четырёх
-вопросов) спроси, всё ли верно, вынеся в вопрос то, что не удалось определить однозначно
+Покажи пользователю оба черновика и **за один раз задай вопросы с вариантами**
+(в Claude Code — `AskUserQuestion`, до четырёх вопросов; в Codex — `request_user_input`,
+если доступен, иначе текстом с ожиданием ответа): спроси, всё ли верно, вынеся в вопрос то, что не удалось определить однозначно
 (например, какие метки статусов использовать или нужно ли согласовывать план —
 `planApproval`).
 
