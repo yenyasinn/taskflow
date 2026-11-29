@@ -44,7 +44,7 @@
 
 ```bash
 claude plugin marketplace add <путь к этому репозиторию>
-claude plugin install taskflow@dev-tools --scope user
+claude plugin install taskflow@yenyasinn --scope user
 ```
 
 Маркетплейс локальный, поэтому правки в этом репозитории подхватываются без

@@ -48,7 +48,7 @@ the files.
 
 ```bash
 claude plugin marketplace add <path to this repository>
-claude plugin install taskflow@dev-tools --scope user
+claude plugin install taskflow@yenyasinn --scope user
 ```
 
 The marketplace is a local directory, so edits to this repository take effect without
