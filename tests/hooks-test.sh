@@ -141,6 +141,26 @@ patch_hook "*** Begin Patch
 *** Delete File: src/gone.php
 *** End Patch"; check "patch: deletion only is a no-op" 0 $?
 
+echo "== Kimi"
+rm -rf "$CLAUDE_PLUGIN_DATA"; config "$STD"
+echo BAD >src/k.php
+jq -n --arg c "$REPO" '{session_id: "k1", cwd: $c, hook_event_name: "PostToolUse", tool_name: "WriteFile", tool_input: {path: "src/k.php"}}' \
+  | (cd "$TMP" && "$HOOKS/quality-file.sh") >"$TMP/out" 2>"$TMP/err"
+check "tool_input.path, hook run from another directory" 2 $? "src/k.php"
+kimi_stop() {
+  jq -n --arg c "$REPO" '{session_id: "k1", cwd: $c, hook_event_name: "Stop", turn_id: "t1"}' \
+    | "$HOOKS/quality-stop.sh" >"$TMP/out" 2>"$TMP/err"
+}
+kimi_stop; check "stop without stop_hook_active blocks (attempt 1)" 2 $? "attempt 1 of 3"
+kimi_stop; check "counter is not reset without stop_hook_active" 2 $? "attempt 2 of 3"
+kimi_stop; kimi_stop; rc=$?
+check "loop guard ends the loop without stop_hook_active" 0 $rc "still fails after 3"
+jq -n '{session_id: "k1", hook_event_name: "UserPromptSubmit"}' | "$HOOKS/quality-reset.sh" >"$TMP/out" 2>"$TMP/err"
+check "reset hook succeeds" 0 $?
+kimi_stop; check "new prompt resets the counter" 2 $? "attempt 1 of 3"
+echo ok >src/k.php
+kimi_stop; check "clean file passes" 0 $?
+
 echo "== multi-repo workspace"
 WS="$TMP/ws"; mkdir -p "$WS"; make_repo "$WS/sub"
 echo "$STD" >"$WS/sub/.claude/taskflow.json"; echo BAD >"$WS/sub/src/w.php"

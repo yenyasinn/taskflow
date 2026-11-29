@@ -3,7 +3,9 @@
 # and remember the files for the Stop hook.
 #  - Claude Code: Edit/Write/MultiEdit give the path in tool_input.file_path;
 #  - Codex: apply_patch gives a patch in tool_input.command, one or more files
-#    in "*** Add File: <path>", "*** Update File: <path>", "*** Move to: <path>".
+#    in "*** Add File: <path>", "*** Update File: <path>", "*** Move to: <path>";
+#  - Kimi: file tools give the path in tool_input.path. Kimi's PostToolUse cannot
+#    block or add context, so there the results only matter for the Stop hook.
 # Results:
 #  - violations the fixer could not fix: stderr + exit 2 (the agent must fix them);
 #  - success: additionalContext "lint passed", so the agent can tell the hook ran;
@@ -18,7 +20,7 @@ sid=$(echo "$input" | jq -r '.session_id // empty')
 # Paths of the edited files, one per line.
 edited_files() {
   local f patch
-  f=$(echo "$input" | jq -r '.tool_response.filePath // .tool_input.file_path // empty')
+  f=$(echo "$input" | jq -r '.tool_response.filePath // .tool_input.file_path // .tool_input.path // empty')
   if [ -n "$f" ]; then
     echo "$f"
     return

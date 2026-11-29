@@ -1,0 +1,33 @@
+{
+  "name": "taskflow",
+  "version": "0.1.0",
+  "description": "Full task development cycle for any project: plan with self-review and independent review, branch, implementation, tests, lint hooks, agent code review, commits and merge request. Project specifics live in .claude/taskflow.json and .claude/taskflow.md.",
+  "keywords": [
+    "workflow",
+    "planning",
+    "code-review",
+    "testing",
+    "gitlab",
+    "github"
+  ],
+  "skills": "./skills/",
+  "agents": "./agents/",
+  "hooks": [
+    {
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|WriteFile|StrReplaceFile|apply_patch",
+      "command": "./hooks/quality-file.sh",
+      "timeout": 60
+    },
+    {
+      "event": "Stop",
+      "command": "./hooks/quality-stop.sh",
+      "timeout": 300
+    },
+    {
+      "event": "UserPromptSubmit",
+      "command": "./hooks/quality-reset.sh",
+      "timeout": 10
+    }
+  ]
+}

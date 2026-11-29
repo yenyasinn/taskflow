@@ -1,4 +1,4 @@
-# taskflow — плагин Claude Code и Codex для полного цикла разработки задачи
+# taskflow — плагин Claude Code, Codex и Kimi Code для полного цикла разработки задачи
 
 [English version](README.md)
 
@@ -12,17 +12,17 @@
 
 ## Состав
 
-| Компонент | Claude Code | Codex | Что делает |
-|---|---|---|---|
-| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | полный цикл задачи |
-| `skills/init` | `/taskflow:init` | `$taskflow:init` | создаёт настройки проекта |
-| `agents/plan-architect.md` | `taskflow:plan-architect` | файл роли для субагента | план: составление, рецензия, доработка, исправление |
-| `agents/code-reviewer.md` | `taskflow:code-reviewer` | файл роли для субагента | ревью диффа, полный и компактный отчёт |
-| `agents/test-writer.md` | `taskflow:test-writer` | файл роли для субагента | модульные и интеграционные тесты |
-| `hooks/` | — | — | линтеры после правки, перед ответом и по запросу |
-| `references/config.md` | — | — | схема настроек проекта |
-| `references/stacks/drupal.md` | — | — | правила Drupal для плана, ревью и тестов |
-| `examples/drupal/` | — | — | пример настроек Drupal-проекта |
+| Компонент | Claude Code | Codex | Kimi Code | Что делает |
+|---|---|---|---|---|
+| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | полный цикл задачи |
+| `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | создаёт настройки проекта |
+| `agents/plan-architect.md` | `taskflow:plan-architect` | файл роли для субагента | агент плагина | план: составление, рецензия, доработка, исправление |
+| `agents/code-reviewer.md` | `taskflow:code-reviewer` | файл роли для субагента | агент плагина | ревью диффа, полный и компактный отчёт |
+| `agents/test-writer.md` | `taskflow:test-writer` | файл роли для субагента | агент плагина | модульные и интеграционные тесты |
+| `hooks/` | — | — | — | линтеры после правки, перед ответом и по запросу |
+| `references/config.md` | — | — | — | схема настроек проекта |
+| `references/stacks/drupal.md` | — | — | — | правила Drupal для плана, ревью и тестов |
+| `examples/drupal/` | — | — | — | пример настроек Drupal-проекта |
 
 ## Как плагин узнаёт о проекте
 
@@ -83,6 +83,29 @@ codex plugin add taskflow@yenyasinn
 - вопросы с вариантами задаются через `request_user_input`, если он доступен, иначе текстом.
 
 Сквозной прогон в живой сессии Codex ещё не проводился.
+
+## Kimi Code (экспериментально)
+
+Манифест плагина для Kimi Code — `kimi.plugin.json` в корне репозитория: в нём описаны
+скиллы, агенты и хуки.
+
+```
+/plugins install https://github.com/yenyasinn/taskflow
+```
+
+Скилл вызывается как `/skill:taskflow:develop 1234` (или `/skill:taskflow:init`).
+
+Отличия от Claude Code:
+
+- хук `PostToolUse` в Kimi только наблюдает: результат линтера после правки до агента не
+  доходит, поэтому проверку обеспечивают ручной скрипт и хук `Stop`;
+- поле `model` у агентов Kimi игнорирует, ревью на облегчённой модели недоступно;
+- во входе хука `Stop` у Kimi нет `stop_hook_active`, поэтому счётчик защиты от
+  зацикливания сбрасывает хук `UserPromptSubmit`;
+- памяти у агентов там нет.
+
+Сделано по документации, в живой сессии Kimi не проверялось (имена агентов и инструментов
+правки файлов, возможно, придётся поправить).
 
 ## Согласование плана
 

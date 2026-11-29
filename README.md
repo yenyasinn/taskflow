@@ -1,4 +1,4 @@
-# taskflow — a Claude Code and Codex plugin for the full task development cycle
+# taskflow — a Claude Code, Codex and Kimi Code plugin for the full task development cycle
 
 [Русская версия](README.ru.md)
 
@@ -14,17 +14,17 @@ The skill and agent instructions are written in Russian.
 
 ## Contents
 
-| Component | Claude Code | Codex | Purpose |
-|---|---|---|---|
-| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | the full task cycle |
-| `skills/init` | `/taskflow:init` | `$taskflow:init` | creates the project settings |
-| `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plan: draft, review, revision, fix-up |
-| `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | diff review, full or compact report |
-| `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | unit and integration tests |
-| `hooks/` | — | — | linters after each edit, before each reply, and on demand |
-| `references/config.md` | — | — | project settings schema |
-| `references/stacks/drupal.md` | — | — | Drupal rules for planning, review and tests |
-| `examples/drupal/` | — | — | example settings for a Drupal project |
+| Component | Claude Code | Codex | Kimi Code | Purpose |
+|---|---|---|---|---|
+| `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | the full task cycle |
+| `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | creates the project settings |
+| `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plugin agent | plan: draft, review, revision, fix-up |
+| `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | plugin agent | diff review, full or compact report |
+| `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | plugin agent | unit and integration tests |
+| `hooks/` | — | — | — | linters after each edit, before each reply, and on demand |
+| `references/config.md` | — | — | — | project settings schema |
+| `references/stacks/drupal.md` | — | — | — | Drupal rules for planning, review and tests |
+| `examples/drupal/` | — | — | — | example settings for a Drupal project |
 
 ## How the plugin learns about a project
 
@@ -87,6 +87,29 @@ Differences from Claude Code:
 - multiple-choice questions use `request_user_input` when available, otherwise plain text.
 
 Not yet tested end to end in a live Codex session.
+
+## Kimi Code (experimental)
+
+The plugin manifest for Kimi Code is `kimi.plugin.json` in the repository root: it
+declares the skills, the agents and the hooks.
+
+```
+/plugins install https://github.com/yenyasinn/taskflow
+```
+
+Then call the skill with `/skill:taskflow:develop 1234` (or `/skill:taskflow:init`).
+
+Differences from Claude Code:
+
+- Kimi's `PostToolUse` hook only observes: lint results after an edit do not reach the
+  agent, so the manual check and the Stop hook do the gating;
+- Kimi ignores the agents' `model` field, so the "lighter model" review is not available;
+- Kimi's Stop input has no `stop_hook_active`, so a `UserPromptSubmit` hook resets the
+  loop-guard counter;
+- the agents have no memory there.
+
+Written from the documentation; not yet tested in a live Kimi session (agent names and
+file-edit tool names may need adjusting).
 
 ## Plan approval
 

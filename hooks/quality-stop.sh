@@ -9,11 +9,14 @@ source "$(dirname "$0")/lib.sh"
 
 MAX_BLOCKS=3
 sid=$(echo "$input" | jq -r '.session_id // empty')
-active=$(echo "$input" | jq -r '.stop_hook_active // false')
+# "true"/"false" when the runtime reports whether this stop continues a blocked turn
+# (Claude Code, Codex); "unknown" otherwise (Kimi), where quality-reset.sh resets the
+# counter on each new user prompt instead.
+active=$(echo "$input" | jq -r 'if has("stop_hook_active") then (.stop_hook_active | tostring) else "unknown" end')
 sdir=$(session_dir "$sid")
 
 # A new user turn starts: reset the block counter and drop stale sessions.
-if [ "$active" != "true" ]; then
+if [ "$active" = "false" ]; then
   echo 0 >"$sdir/blocks"
   cleanup_sessions
 fi
