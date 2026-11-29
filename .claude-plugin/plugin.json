@@ -1,6 +1,6 @@
 {
   "name": "taskflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Full task development cycle for any project: plan with self-review and independent review, branch, implementation, tests, lint hooks, agent code review, commits and merge request. Project specifics live in .claude/taskflow.json and .claude/taskflow.md.",
   "keywords": [
     "workflow",
