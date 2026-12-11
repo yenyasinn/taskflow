@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-Скилл и три субагента, которые доводят задачу из трекера до Merge Request в любом
+Скиллы и три субагента, которые доводят задачу из трекера до Merge Request в любом
 репозитории:
 
 задача из GitLab/GitHub → ветка от родительской ветки → план с тремя раундами
@@ -19,6 +19,9 @@
 |---|---|---|---|---|
 | `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | полный цикл задачи |
 | `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | создаёт настройки проекта |
+| `skills/plan` | `/taskflow:plan` | `$taskflow:plan` | `/skill:taskflow:plan` | быстрый запуск `plan-architect`: черновик, ревью, доработка, дополнение |
+| `skills/review` | `/taskflow:review` | `$taskflow:review` | `/skill:taskflow:review` | быстрый запуск `code-reviewer` на текущих изменениях |
+| `skills/test` | `/taskflow:test` | `$taskflow:test` | `/skill:taskflow:test` | быстрый запуск `test-writer` на текущих изменениях |
 | `agents/plan-architect.md` | `taskflow:plan-architect` | файл роли для субагента | агент плагина | план: составление, рецензия, доработка, исправление |
 | `agents/code-reviewer.md` | `taskflow:code-reviewer` | файл роли для субагента | агент плагина | ревью диффа, полный и компактный отчёт |
 | `agents/test-writer.md` | `taskflow:test-writer` | файл роли для субагента | агент плагина | модульные и интеграционные тесты |
@@ -64,6 +67,19 @@ claude plugin install taskflow@yenyasinn --scope user
 /taskflow:develop <описание задачи текстом>
 ```
 
+Каждого агента можно запустить и отдельно, без полного цикла:
+
+```
+/taskflow:plan 1234                     # черновик плана (задача, URL или текст)
+/taskflow:plan review .claude/plans/x.md  # независимое ревью плана
+/taskflow:plan revise .claude/plans/x.md  # доработка плана по замечаниям
+/taskflow:review                        # ветка против родителя + незакоммиченное + новые файлы
+/taskflow:review light src/Foo.php      # лёгкая модель, только эти пути
+/taskflow:review main..HEAD 1234        # диапазон коммитов, сверка с задачей
+/taskflow:test                          # тесты для текущих изменений
+/taskflow:test src/Service/Export.php замокать HTTP-клиент
+```
+
 ## Codex (экспериментально)
 
 Тот же репозиторий работает и как плагин Codex: Codex читает маркетплейс в формате
@@ -74,7 +90,7 @@ codex plugin marketplace add <путь к этому репозиторию>   #
 codex plugin add taskflow@yenyasinn
 ```
 
-Скилл вызывается как `$taskflow:develop 1234` (или `$taskflow:init`).
+Скилл вызывается как `$taskflow:develop 1234` (или `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test`).
 
 Отличия от Claude Code:
 

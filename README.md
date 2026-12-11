@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-A skill and three subagents that take a task from the issue tracker to a merge request in
+Skills and three subagents that take a task from the issue tracker to a merge request in
 any repository:
 
 issue from GitLab/GitHub → branch from the parent branch → plan with three self-review
@@ -19,6 +19,9 @@ and project rules in `.claude/taskflow.md` may be written in any language.
 |---|---|---|---|---|
 | `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | the full task cycle |
 | `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | creates the project settings |
+| `skills/plan` | `/taskflow:plan` | `$taskflow:plan` | `/skill:taskflow:plan` | quick start of `plan-architect`: draft, review, revise, fix-up |
+| `skills/review` | `/taskflow:review` | `$taskflow:review` | `/skill:taskflow:review` | quick start of `code-reviewer` on the current changes |
+| `skills/test` | `/taskflow:test` | `$taskflow:test` | `/skill:taskflow:test` | quick start of `test-writer` on the current changes |
 | `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plugin agent | plan: draft, review, revision, fix-up |
 | `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | plugin agent | diff review, full or compact report |
 | `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | plugin agent | unit and integration tests |
@@ -66,6 +69,19 @@ GitLab requires the `gitlab` MCP server; GitHub requires the `gh` CLI.
 /taskflow:develop <task description in plain text>
 ```
 
+Each agent can also be started on its own, without the full cycle:
+
+```
+/taskflow:plan 1234                     # draft a plan (issue, URL or text)
+/taskflow:plan review .claude/plans/x.md  # independent review of a plan
+/taskflow:plan revise .claude/plans/x.md  # apply the review findings
+/taskflow:review                        # branch vs parent + uncommitted + new files
+/taskflow:review light src/Foo.php      # lighter model, only these paths
+/taskflow:review main..HEAD 1234        # a commit range, against an issue
+/taskflow:test                          # tests for the current changes
+/taskflow:test src/Service/Export.php mock the HTTP client
+```
+
 ## Codex (experimental)
 
 The same repository also works as a Codex plugin: Codex reads the Claude-compatible
@@ -76,7 +92,7 @@ codex plugin marketplace add <path to this repository>   # or: yenyasinn/taskflo
 codex plugin add taskflow@yenyasinn
 ```
 
-Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`).
+Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test`).
 
 Differences from Claude Code:
 
