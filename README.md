@@ -21,7 +21,7 @@ and project rules may be written in any language.
 | `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | creates the project settings |
 | `skills/plan` | `/taskflow:plan` | `$taskflow:plan` | `/skill:taskflow:plan` | quick start of `plan-architect`: draft, review, revise, fix-up |
 | `skills/review` | `/taskflow:review` | `$taskflow:review` | `/skill:taskflow:review` | quick start of `code-reviewer` on the current changes |
-| `skills/test` | `/taskflow:test` | `$taskflow:test` | `/skill:taskflow:test` | quick start of `test-writer` on the current changes |
+| `skills/test-writer` | `/taskflow:test-writer` | `$taskflow:test-writer` | `/skill:taskflow:test-writer` | quick start of `test-writer` on the current changes |
 | `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plugin agent | plan: draft, review, revision, fix-up |
 | `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | plugin agent | diff review, full or compact report |
 | `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | plugin agent | unit and integration tests |
@@ -172,8 +172,8 @@ Each agent can also be started on its own, without the full cycle:
 /taskflow:review                        # branch vs parent + uncommitted + new files
 /taskflow:review light src/Foo.php      # lighter model, only these paths
 /taskflow:review main..HEAD 1234        # a commit range, against an issue
-/taskflow:test                          # tests for the current changes
-/taskflow:test src/Service/Export.php mock the HTTP client
+/taskflow:test-writer                   # tests for the current changes
+/taskflow:test-writer src/Service/Export.php mock the HTTP client
 ```
 
 ## Codex (experimental)
@@ -186,7 +186,7 @@ codex plugin marketplace add <path to this repository>   # or: yenyasinn/taskflo
 codex plugin add taskflow@yenyasinn
 ```
 
-Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test`).
+Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test-writer`).
 
 Differences from Claude Code:
 

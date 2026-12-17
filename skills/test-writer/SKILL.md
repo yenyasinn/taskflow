@@ -1,5 +1,5 @@
 ---
-name: "test"
+name: "test-writer"
 description: "Quick start of the test-writer agent outside the full cycle: write and run unit and integration tests for the changes of the current branch, a commit range or specific files, following the project's conventions."
 ---
 
@@ -13,7 +13,7 @@ and does not commit.
 
 `<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
 `${CLAUDE_PLUGIN_ROOT}`, `<root>` is the directory two levels above this file
-(`<root>/skills/test/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
+(`<root>/skills/test-writer/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
 
 "Start the role agent" means the same as in the "Environment" table of
 `<root>/skills/develop/SKILL.md`: read that table (only it) before the first start.
