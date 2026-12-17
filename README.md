@@ -45,7 +45,8 @@ The agents also read the project's `CLAUDE.md` and the stack profiles: the proje
 (`stackProfiles`) and the plugin's from `references/stacks/`.
 
 Without these files the skill falls back to auto-detection (tracker and project from
-`origin`, parent branch from `origin/HEAD`, stack from `composer.json`), does not change
+`origin`, parent branch from `origin/HEAD`, stacks from `composer.json`, `package.json` and
+the like), does not change
 issue statuses, and the lint checks are off. Run `/taskflow:init` in a project to create
 the files.
 
@@ -58,7 +59,8 @@ Rules come in four layers; on a conflict the higher one wins:
 1. the project's `CLAUDE.md` and the documents it imports;
 2. project rules — the files of `rules` in `.claude/taskflow.json`;
 3. project stack profiles — the files of `stackProfiles`;
-4. the plugin stack profile `references/stacks/<stack>.md`, chosen by `stack`.
+4. the plugin stack profiles `references/stacks/<stack>.md`, chosen by `stack`; with several
+   stacks the earlier one wins.
 
 ### Keys of `.claude/taskflow.json`
 
@@ -66,7 +68,7 @@ Rules come in four layers; on a conflict the higher one wins:
 |---|---|---|
 | `rules` | project rules by role: "role → list of files"; each file belongs to its role as a whole | `"review": [".claude/taskflow/review.md"]` |
 | `stackProfiles` | the project's own stack profiles: one file with the sections General, Plan, Implementation, Review, Tests | `[".claude/stacks/drupal.md"]` |
-| `stack` | the name of a profile in the plugin; cannot point to a project file | `"drupal"` → `references/stacks/drupal.md` |
+| `stack` | the profiles in the plugin: one name or a list for several stacks; cannot point to a project file | `"drupal"` or `["drupal", "js"]` → `references/stacks/drupal.md`, `references/stacks/js.md` |
 | `docs` | a map "topic → document": `tests`, `quality`, `workflow` and custom topics | `"tests": "docs/phpunit-test.md"` |
 
 Paths are relative to the repository root, a missing file is skipped.
@@ -104,8 +106,8 @@ Example:
 
 ```json
 {
-  "stack": "drupal",
-  "stackProfiles": [".claude/stacks/drupal.md"],
+  "stack": ["drupal", "js"],
+  "stackProfiles": [".claude/stacks/drupal.md", ".claude/stacks/js.md"],
   "rules": {
     "general": [".claude/taskflow/general.md"],
     "plan": [".claude/taskflow/plan.md"],
@@ -125,12 +127,20 @@ Without `rules` the plugin reads the older single file `.claude/taskflow.md`, se
 in another language). When `rules` is set, the file is not read. `/taskflow:init` offers
 to split it into role files.
 
+### Several stacks
+
+A project often has more than one stack, for example Drupal for the back end and JS for
+the front end. List them all, the main one first: `"stack": ["drupal", "js"]`. Every reader
+takes its sections from each profile, and a name without a profile in the plugin is
+skipped. Auto-detection (when `stack` is not set) also collects every stack it recognizes.
+The project's own rules for each stack go to `stackProfiles`, one file per stack.
+
 ### A new stack
 
 A new stack for the plugin is a new file `references/stacks/<stack>.md` with the sections
-General, Plan, Implementation, Review and Tests, and `"stack": "<stack>"` in the project
-(or auto-detection in `skills/init` and the agents, if the stack can be recognized by a
-file in the repository).
+General, Plan, Implementation, Review and Tests, and its name in `stack` in the project
+(or auto-detection in `skills/init` and the `develop` skill, if the stack can be
+recognized by a file in the repository).
 
 ## Installation
 

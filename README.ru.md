@@ -45,7 +45,7 @@
 (`stackProfiles`) и плагина из `references/stacks/`.
 
 Без этих файлов скилл работает на автоопределении (трекер и проект — по `origin`, ветка —
-по `origin/HEAD`, стек — по `composer.json`), не меняет статусы задач, а проверки линтеров
+по `origin/HEAD`, стеки — по `composer.json`, `package.json` и т. п.), не меняет статусы задач, а проверки линтеров
 выключены. Создать файлы: `/taskflow:init` в нужном проекте.
 
 ## Как расширять правила
@@ -57,7 +57,8 @@
 1. `CLAUDE.md` проекта и документы, которые он импортирует;
 2. правила проекта — файлы из `rules` в `.claude/taskflow.json`;
 3. профили стека проекта — файлы из `stackProfiles`;
-4. профиль стека плагина `references/stacks/<стек>.md`, выбранный ключом `stack`.
+4. профили стеков плагина `references/stacks/<стек>.md`, выбранные ключом `stack`; при
+   нескольких стеках побеждает указанный раньше.
 
 ### Ключи `.claude/taskflow.json`
 
@@ -65,7 +66,7 @@
 |---|---|---|
 | `rules` | правила проекта по ролям: «роль → список файлов»; файл целиком относится к своей роли | `"review": [".claude/taskflow/review.md"]` |
 | `stackProfiles` | свои профили стека в проекте: один файл с разделами General, Plan, Implementation, Review, Tests | `[".claude/stacks/drupal.md"]` |
-| `stack` | имя профиля в плагине; на файл проекта указать им нельзя | `"drupal"` → `references/stacks/drupal.md` |
+| `stack` | профили в плагине: одно имя или список для нескольких стеков; на файл проекта указать им нельзя | `"drupal"` или `["drupal", "js"]` → `references/stacks/drupal.md`, `references/stacks/js.md` |
 | `docs` | справочник «тема → документ»: `tests`, `quality`, `workflow` и свои темы | `"tests": "docs/phpunit-test.md"` |
 
 Пути — от корня репозитория, отсутствующий файл пропускается.
@@ -103,8 +104,8 @@
 
 ```json
 {
-  "stack": "drupal",
-  "stackProfiles": [".claude/stacks/drupal.md"],
+  "stack": ["drupal", "js"],
+  "stackProfiles": [".claude/stacks/drupal.md", ".claude/stacks/js.md"],
   "rules": {
     "general": [".claude/taskflow/general.md"],
     "plan": [".claude/taskflow/plan.md"],
@@ -124,11 +125,19 @@
 по-русски). Если `rules` задан, файл не читается. `/taskflow:init` предлагает разнести его
 по файлам ролей.
 
+### Несколько стеков
+
+У проекта часто больше одного стека, например Drupal на бэкенде и JS на фронтенде. Перечислите
+все, основной первым: `"stack": ["drupal", "js"]`. Каждый читатель берёт свои разделы из
+каждого профиля, а имя без профиля в плагине пропускается. Автоопределение (если `stack` не
+задан) тоже собирает все узнанные стеки. Свои правила проекта для каждого стека — в
+`stackProfiles`, по файлу на стек.
+
 ### Новый стек
 
 Новый стек в плагине — это новый файл `references/stacks/<стек>.md` с разделами General,
-Plan, Implementation, Review и Tests и `"stack": "<стек>"` в проекте (или автоопределение в
-`skills/init` и агентах, если стек узнаётся по файлу в репозитории).
+Plan, Implementation, Review и Tests и его имя в `stack` проекта (или автоопределение в
+`skills/init` и скилле `develop`, если стек узнаётся по файлу в репозитории).
 
 ## Установка
 

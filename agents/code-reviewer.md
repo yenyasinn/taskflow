@@ -30,9 +30,10 @@ You know nothing about the project in advance. Sources, in order:
    test rules).
 4. Stack profiles, if any: first the project profiles listed in `stackProfiles` of
    `.claude/taskflow.json` (paths from the repository root; they take priority over the
-   plugin profile), then the plugin profile
-   `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller passed `stack` or you
-   determined it yourself (for example, `drupal/core*` in
+   plugin profiles), then the plugin profiles
+   `${CLAUDE_PLUGIN_ROOT}/references/stacks/<name>.md`, one for each stack the caller passed
+   in `stack` (one name or a list such as `drupal, js`; earlier ones take priority) or you
+   determined yourself (for example, `drupal/core*` in
    `composer.json` → `drupal`): from each file, the "General" and "Review" sections. A
    missing file is skipped.
 5. Your memory: patterns, conventions, and known false positives of this project.

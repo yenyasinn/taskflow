@@ -23,7 +23,7 @@ All keys are optional.
 
 ```json
 {
-  "stack": "drupal",
+  "stack": ["drupal", "js"],
   "tracker": {
     "type": "gitlab",
     "project": "group/project",
@@ -81,14 +81,17 @@ All keys are optional.
 
 ### Keys
 
-- **`stack`** — stack profile from the plugin's `references/stacks/<stack>.md` (currently
-  `drupal` exists). Detected automatically by default: `drupal/core` or
-  `drupal/core-recommended` in `composer.json` → `drupal`. If there is no profile, agents
-  follow the general rules.
+- **`stack`** — stack profiles from the plugin's `references/stacks/<name>.md` (currently
+  `drupal` exists): one name (`"drupal"`) or a list for a project on several stacks
+  (`["drupal", "js"]`). Each reader takes its sections from every listed profile; on a
+  conflict the earlier one wins. A name without a profile is skipped. Detected
+  automatically by default: every stack the repository shows that has a profile
+  (`drupal/core` or `drupal/core-recommended` in `composer.json` → `drupal`, and so on).
+  If there is no profile, agents follow the general rules.
 - **`stackProfiles`** — the project's own stack profiles: paths from the repository root.
   A file is sectioned like a plugin profile (`General`, `Plan`, `Implementation`,
   `Review`, `Tests`), and each reader takes "General" and its own section. Project profiles
-  add to the plugin profile from `stack` and take priority over it on a conflict. A missing
+  add to the plugin profiles from `stack` and take priority over them on a conflict. A missing
   file is skipped.
 - **`rules`** — project rules by role (see "Project rules" below): a map "role → list of
   files", paths from the repository root. When the key is set, `.claude/taskflow.md` is not
@@ -222,7 +225,8 @@ has no required sections. Any key can be omitted.
 A rule the implementer follows and the reviewer checks goes in `implementation` and is
 named in `review` ("check the `implementation` rules in the diff"), or goes in `general`.
 
-Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profile.
+Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profiles (in
+the order of `stack`).
 
 ### `.claude/taskflow.md` (single file)
 

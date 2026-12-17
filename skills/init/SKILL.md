@@ -32,9 +32,10 @@ Gather facts, inventing nothing:
   `origin/` prefix (`master`, not `origin/master`);
 - the last 30 commits (`git log --format=%s -30`) and branches
   (`git branch -r --sort=-committerdate | head -30`) → commit and branch formats;
-- the stack: `composer.json`, `package.json`, `pyproject.toml`, `go.mod` and the like;
-  `drupal/core*` → `stack: "drupal"`. The list of profiles is the directory
-  `<root>/references/stacks/`. If the project already keeps its own stack rules in a file
+- the stacks: `composer.json`, `package.json`, `pyproject.toml`, `go.mod` and the like;
+  `drupal/core*` → `drupal`. A project often has several (`drupal` and `js`): write all of
+  them that have a profile in `<root>/references/stacks/`, the main one first —
+  `"stack": "drupal"` for one, `"stack": ["drupal", "js"]` for several. If the project already keeps its own stack rules in a file
   sectioned like a profile (`General`, `Plan`, `Implementation`, `Review`, `Tests`), list it
   in `stackProfiles`;
 - `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` → documents about tests, code quality,

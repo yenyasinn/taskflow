@@ -56,11 +56,15 @@ it is needed for tests, quality checks, review and commits.
      refs/remotes/origin/HEAD` without the `origin/` prefix; if there is no such ref —
      `git ls-remote --symref origin HEAD`; if that gave nothing either — `main` or
      `master`, whichever exists in `origin`;
-   - **stack** — from `composer.json` (`drupal/core*` → `drupal`), otherwise no profile;
+   - **stack** — every stack the repository shows that has a plugin profile in
+     `<root>/references/stacks/`: `drupal/core*` in `composer.json` → `drupal`,
+     `package.json` → `js`, `pyproject.toml` → `python` and so on; none → no profile;
    - task statuses are not changed; quality checks are manual, per the documentation (step 6.2).
 
    If there are no settings, suggest `/taskflow:init` in one line in the final report.
-3. Remember for the whole task: `<tracker>`, `<project>`, `<stack>`, `<plansDir>` (default
+3. `<stack>` is a list: `stack` in the settings is one name or a list of names. Pass it to
+   agents as comma-separated names (`drupal, js`); earlier stacks take priority.
+   Remember for the whole task: `<tracker>`, `<project>`, `<stack>`, `<plansDir>` (default
    `.claude/plans`), `<planApproval>` (default `always`), the branch, commit and MR formats,
    the status labels.
 
@@ -220,7 +224,7 @@ Implement the task according to the approved plan. Follow the project rules: `CL
 the documents it references, project rules `general` and `implementation` (without
 `rules`, the whole `.claude/taskflow.md`), and the "General" and "Implementation" sections of
 the stack profiles: the files of `stackProfiles`, which take priority, then
-`<root>/references/stacks/<stack>.md`, if it exists. If behavior described in the project documentation changes, update the
+`<root>/references/stacks/<name>.md` for each stack in `<stack>`, if it exists. If behavior described in the project documentation changes, update the
 documentation.
 
 Keep adding to the task files list. Do not commit along the way: commits are made in step 8,
