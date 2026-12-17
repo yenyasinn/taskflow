@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# PostToolUse (file edits): run .quality.fix and .quality.lint on each edited file
-# and remember the files for the Stop hook.
+# PostToolUse (file edits): run .quality.fix and .quality.lint on each edited file,
+# then the .quality.checks entries with onEdit that cover it, and remember the
+# files for the Stop hook.
 #  - Claude Code: Edit/Write/MultiEdit give the path in tool_input.file_path;
 #  - Codex: apply_patch gives a patch in tool_input.command, one or more files
 #    in "*** Add File: <path>", "*** Update File: <path>", "*** Move to: <path>";
@@ -37,7 +38,7 @@ context_add() { CONTEXT="${CONTEXT}${CONTEXT:+ }$1"; }
 
 # Checks one file; appends to CONTEXT or ERRORS.
 process_file() {
-  local abs root rel out rc before note=""
+  local abs root rel
   abs=$(abs_path "$1" "$base") || return 0
   root=$(repo_root_of "$abs") || return 0
   if ! load_config "$root"; then
@@ -45,24 +46,33 @@ process_file() {
     return 0
   fi
   rel="${abs#"$root"/}"
-  is_checked "$rel" || return 0
+  is_covered "$rel" || return 0
 
   # Remember the file for the Stop hook of this session.
   echo "$abs" >>"$(session_dir "$sid")/touched"
 
+  if is_checked "$rel"; then
+    fix_and_lint "$rel"
+  fi
+  run_edit_checks "$rel"
+}
+
+# Runs .quality.fix and .quality.lint on one file (relative to QROOT).
+fix_and_lint() {
+  local rel="$1" out rc before note=""
   read_cmd fix
   # fixScope "new": leave files that already exist in HEAD alone, so the fixer
   # does not reformat a whole legacy file for a one-line change.
   if [ "$(jq -r '.quality.fixScope // "all"' "$CONFIG")" = "new" ] \
-    && "${GIT[@]}" -C "$root" cat-file -e "HEAD:$rel" 2>/dev/null; then
+    && "${GIT[@]}" -C "$QROOT" cat-file -e "HEAD:$rel" 2>/dev/null; then
     CMD=()
   fi
   if [ "${#CMD[@]}" -gt 0 ]; then
-    before=$(cksum <"$abs")
+    before=$(cksum <"$QROOT/$rel")
     out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
     if is_unavailable_rc "$rc"; then
       note="taskflow: fixer unavailable: $(echo "$out" | filter_noise | head -1)."
-    elif [ "$before" != "$(cksum <"$abs")" ]; then
+    elif [ "$before" != "$(cksum <"$QROOT/$rel")" ]; then
       note="taskflow: the fixer rewrote $rel; re-read it before the next edit."
     fi
   fi
@@ -80,6 +90,34 @@ process_file() {
 $(echo "$out" | filter_noise)
 "
   fi
+}
+
+# Runs the .quality.checks entries with onEdit that cover one file.
+run_edit_checks() {
+  local rel="$1" out rc i=0 n
+  n=$(check_count)
+  while [ "$i" -lt "$n" ]; do
+    if is_checked_by "$i" "$rel"; then
+      read_check "$i"
+      if [ "$CHECK_ON_EDIT" = "true" ]; then
+        if [ "$CHECK_FILES" = "true" ]; then
+          out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
+        else
+          out=$(run_tool "${CMD[@]}" 2>&1 </dev/null); rc=$?
+        fi
+        if [ "$rc" -eq 0 ]; then
+          context_add "taskflow: $CHECK_NAME passed for $rel."
+        elif is_unavailable_rc "$rc"; then
+          context_add "taskflow: $CHECK_NAME unavailable, $rel was not checked: $(echo "$out" | filter_noise | head -1)"
+        else
+          ERRORS="${ERRORS}Check $CHECK_NAME failed after editing $rel:
+$(echo "$out" | filter_noise)
+"
+        fi
+      fi
+    fi
+    i=$((i + 1))
+  done
 }
 
 while IFS= read -r f; do

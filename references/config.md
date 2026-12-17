@@ -68,7 +68,13 @@ All keys are optional.
     "extensions": ["php", "module", "inc", "install", "theme"],
     "fix": ["./vendor/bin/phpcbf", "--standard=./config/phpcs.xml", "--no-colors"],
     "lint": ["./vendor/bin/phpcs", "--standard=./config/phpcs.xml", "--no-colors"],
-    "analyze": ["./vendor/bin/phpstan", "analyze", "--configuration=config/phpstan.neon", "--no-progress", "--no-ansi"]
+    "analyze": ["./vendor/bin/phpstan", "analyze", "--configuration=config/phpstan.neon", "--no-progress", "--no-ansi"],
+    "checks": [
+      {"name": "spelling", "command": "node_modules/.bin/cspell --no-progress --no-summary --no-must-find-files",
+       "include": ["web/modules/custom/*", "docs/*"]},
+      {"name": "translations", "command": ["php", "scripts/translations-validate.php"],
+       "include": ["web/modules/custom/*", "translations/*"], "files": false}
+    ]
   }
 }
 ```
@@ -150,12 +156,30 @@ All keys are optional.
     that are not in `HEAD` yet). Use `new` in legacy code with many old violations, so
     that a one-line edit does not reformat the whole file;
   - `lint` — style check, after each file edit, before the reply and in the script;
-  - `analyze` — static analysis, before the reply and in the script.
+  - `analyze` — static analysis, before the reply and in the script;
+  - `checks` — further checks, each with its own files: a spell checker over code and
+    docs, a translation validator over the whole project, and the like. Each entry:
+    - `name` — a label for reports (required);
+    - `command` — an array of strings, like the commands above, or one string that runs
+      through `bash -c` (so `&&`, `|` and variables work); it runs through `runner` like
+      the other commands, so do not prefix `ddev exec`;
+    - `include`, `exclude`, `extensions` — its own filters with the same syntax and
+      defaults as above (they do not inherit the `quality` ones);
+    - `files` — `true` (default): the matching files are appended to the command;
+      `false`: the command checks the whole project and runs without file arguments,
+      once, when at least one matching file is among the checked ones;
+    - `onEdit` — whether the check also runs after each file edit; by default `true`
+      for `files: true` and `false` for `files: false` (a whole-project check is usually
+      too slow for every edit). Every check runs before the reply and in the script.
 
-  Commands, `include`, `exclude` and `extensions` are arrays of strings; a wrong type, an
-  unknown `runner`/`fixScope` value or invalid JSON is a configuration error: the checks are
-  disabled, the hook reports it and the manual script exits with code 3. File paths are
-  appended at the end of the commands. Any of the three commands can be omitted.
+    Exit code 0 means passed, 125–127 means the tool could not run (never blocks), any
+    other code means violations.
+
+  Commands, `include`, `exclude` and `extensions` are arrays of strings (a `checks` command
+  may also be one string); a wrong type, an unknown `runner`/`fixScope` value, a malformed
+  `checks` entry or invalid JSON is a configuration error: the checks are disabled, the hook
+  reports it and the manual script exits with code 3. File paths are appended at the end of
+  the commands. Any of the three commands and `checks` can be omitted.
   At the end of a reply the hook checks only the files that the session edited (Claude Code
   Edit/Write/MultiEdit, Codex `apply_patch`, Kimi file tools): the developer's permanent
   uncommitted files are not checked. It blocks again only after the files changed: if the

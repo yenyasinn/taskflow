@@ -276,7 +276,7 @@ The command is `tests.command` from the settings, otherwise from the `docs.tests
 bash "<root>/hooks/quality-check.sh" <task files>
 ```
 
-The script runs `quality.lint` and `quality.analyze` on the files that the
+The script runs `quality.lint`, `quality.analyze` and `quality.checks` on the files that the
 configuration covers. Exit code: `0` — the check passed or there is nothing to check, `1` — there are
 violations (fix them and run again), `3` — the check could not run: a tool failed to start (for
 example, DDEV is stopped or `vendor` is not installed), `.claude/taskflow.json` is invalid, or `jq`

@@ -323,6 +323,60 @@ manual src/a.php; check "unavailable: exit 3" 3 $? "unavailable"
 config '{"quality":{"lint":"./bin/lint"}}'
 manual src/a.php; check "config error: exit 3 with message" 3 $? "must be an array"
 
+echo "== checks"
+MAIN_REPO="$REPO"
+REPO="$TMP/chk"; make_repo "$REPO"; cd "$REPO" || exit 1
+mkdir -p docs
+cat >bin/spell <<'S'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >>"$(dirname "$0")/spell.args"
+rc=0; for f in "$@"; do [ -f "$f" ] && grep -q TYPO "$f" && { echo "$f: TYPO found"; rc=1; }; done; exit $rc
+S
+cat >bin/project <<'S'
+#!/usr/bin/env bash
+echo "args=$#" >>"$(dirname "$0")/project.args"
+grep -rl PROJBAD docs src 2>/dev/null | sed 's/$/: PROJBAD found/' | grep . && exit 1; exit 0
+S
+chmod +x bin/spell bin/project
+CHK='{"quality":{"runner":"local","include":["src/*"],"extensions":["php"],"lint":["./bin/lint"],"checks":[
+  {"name":"spelling","command":["./bin/spell"],"include":["src/*","docs/*"]},
+  {"name":"project","command":"./bin/project","include":["docs/*"],"files":false}]}}'
+config "$CHK"
+echo TYPO >docs/a.md; echo ok >docs/ok.md; echo ok >src/clean.php; : >bin/lint.args; : >bin/project.args
+file_hook "$REPO/docs/a.md" ck; check "check on a file outside the lint filters blocks" 2 $? "Check spelling failed after editing docs/a.md"
+grep -q "docs/a.md" bin/lint.args && fail "lint ran on a file outside its filters" || pass "lint skipped a file outside its filters"
+file_hook "$REPO/docs/ok.md" ck; check "clean file passes the check" 0 $? "spelling passed for docs/ok.md"
+check_json "check success output is valid JSON"
+[ -s bin/project.args ] && fail "project check ran on edit without onEdit" || pass "project check waits for the stop"
+echo TYPO >src/t.php
+file_hook "$REPO/src/t.php" ck; check "lint passes, check fails: blocks" 2 $? "Check spelling failed"
+grep -q "lint passed for src/t.php" "$TMP/err" && pass "lint result kept next to the check failure" || fail "lint result missing"
+echo ok >docs/a.md; echo ok >src/t.php; echo PROJBAD >docs/p.md
+file_hook "$REPO/docs/p.md" ck
+stop_hook false ck; check "stop hook runs a project check" 2 $? "PROJBAD found"
+grep -q "args=0" bin/project.args && pass "project check gets no file arguments" || fail "project check got files"
+manual docs/ok.md; check "manual check runs a project check" 1 $? "== project"
+manual src/clean.php; check "project check skipped without its files" 0 $? "passed"
+rm -f docs/p.md
+config '{"quality":{"runner":"local","checks":[{"name":"s","command":"./bin/spell --flag","include":["docs/*"]}]}}'
+: >bin/spell.args; echo TYPO >"docs/sp ace.md"
+file_hook "$REPO/docs/sp ace.md" ck; check "string command with files" 2 $? "TYPO found"
+grep -qx -- "--flag" bin/spell.args && grep -qx "docs/sp ace.md" bin/spell.args \
+  && pass "string command keeps its words and gets the file as one argument" || fail "string command arguments"
+config '{"quality":{"runner":"local","checks":[{"name":"p","command":["./bin/project"],"include":["docs/*"],"files":false,"onEdit":true}]}}'
+: >bin/project.args; echo PROJBAD >docs/q.md
+file_hook "$REPO/docs/ok.md" ck; check "project check with onEdit runs after an edit" 2 $? "Check p failed"
+rm -f docs/q.md
+config '{"quality":{"runner":"local","checks":[{"name":"m","command":["./bin/missing"],"include":["docs/*"]}]}}'
+file_hook "$REPO/docs/ok.md" ck; check "missing check tool does not block" 0 $? "m unavailable"
+for bad in '{"quality":{"checks":{}}}' '{"quality":{"checks":[{"command":["x"]}]}}' \
+  '{"quality":{"checks":[{"name":"x","command":[]}]}}' '{"quality":{"checks":[{"name":"x","command":"x","files":"no"}]}}' \
+  '{"quality":{"checks":[{"name":"x","command":"x","include":"docs/*"}]}}'; do
+  config "$bad"
+  file_hook "$REPO/docs/ok.md" ck; check "invalid checks reported, not blocking: $bad" 0 $? "quality.checks"
+done
+REPO="$MAIN_REPO"; cd "$REPO" || exit 1
+
 echo "== ddev runner (fake ddev)"
 mkdir -p "$TMP/fakebin" .ddev
 cat >"$TMP/fakebin/ddev" <<'S'

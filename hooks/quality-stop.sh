@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop: run .quality.lint and .quality.analyze on the files this session edited
+# Stop: run .quality.lint, .quality.analyze and .quality.checks on the files this session edited
 # (recorded by quality-file.sh) before Claude replies. Files the session did not
 # touch (e.g. a developer's permanent local changes) are never checked.
 # On violations the report goes back to Claude (exit 2), at most MAX_BLOCKS times

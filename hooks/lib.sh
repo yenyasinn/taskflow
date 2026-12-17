@@ -103,6 +103,24 @@ load_config() {
     CONFIG_ERROR="$CONFIG: unknown value of quality.$bad. Quality checks are disabled until it is fixed."
     return 1
   fi
+  bad=$(jq -r 'def strings: type == "array" and all(.[]; type == "string");
+      .quality.checks // [] |
+      if type != "array" then "checks must be an array of objects"
+      else to_entries[] | .key as $i | .value |
+        if type != "object" then "checks[\($i)] must be an object"
+        elif (.name | type) != "string" or .name == "" then "checks[\($i)].name must be a non-empty string"
+        elif ((.command | type) == "string" and .command != "") or ((.command | strings) and (.command | length) > 0) | not
+          then "checks[\($i)].command must be a string or a non-empty array of strings"
+        elif [.include, .exclude, .extensions | select(. != null) | strings | not] | any
+          then "checks[\($i)]: include, exclude and extensions must be arrays of strings"
+        elif [.files, .onEdit | select(. != null) | type != "boolean"] | any
+          then "checks[\($i)]: files and onEdit must be true or false"
+        else empty end
+      end' "$CONFIG" 2>/dev/null | head -1)
+  if [ -n "$bad" ]; then
+    CONFIG_ERROR="$CONFIG: quality.$bad. Quality checks are disabled until it is fixed."
+    return 1
+  fi
   return 0
 }
 
@@ -128,6 +146,14 @@ config_inputs() {
       [ -f "$f" ] && echo "$f"
     done
   done
+  # Words of the commands of .quality.checks (a string command is split on spaces).
+  while IFS= read -r arg; do
+    v="${arg#*=}"
+    [ -n "$v" ] || continue
+    case "$v" in /*) f="$v" ;; *) f="$QROOT/$v" ;; esac
+    [ -f "$f" ] && echo "$f"
+  done < <(jq -r '.quality.checks // [] | .[].command
+      | if type == "string" then split(" ")[] else .[] end' "$CONFIG")
   for f in phpcs.xml phpcs.xml.dist .phpcs.xml phpstan.neon phpstan.neon.dist \
     .eslintrc .eslintrc.json .eslintrc.js eslint.config.js eslint.config.mjs \
     pyproject.toml setup.cfg .ruff.toml ruff.toml; do
@@ -136,17 +162,22 @@ config_inputs() {
   return 0
 }
 
-# Checks that a path relative to QROOT is a file the configuration covers.
-is_checked() {
-  local f="$1" pat ext ok
-  [ -f "$QROOT/$f" ] || return 1
-  case "$f" in .claude/* | .git/*) return 1 ;; esac
+# True for an existing file outside .claude/ and .git/ (paths relative to QROOT).
+is_eligible() {
+  [ -f "$QROOT/$1" ] || return 1
+  case "$1" in .claude/* | .git/*) return 1 ;; esac
+  return 0
+}
 
-  if jq -e '.quality.extensions | type == "array" and length > 0' "$CONFIG" >/dev/null 2>&1; then
+# Checks a path relative to QROOT against the include/exclude/extensions of the
+# configuration object at the jq path $1 (".quality" or ".quality.checks[N]").
+matches_filters() {
+  local obj="$1" f="$2" pat ext ok
+  if jq -e "$obj.extensions | type == \"array\" and length > 0" "$CONFIG" >/dev/null 2>&1; then
     ok=0
     while IFS= read -r ext; do
       case "$f" in *."$ext") ok=1; break ;; esac
-    done < <(jq -r '.quality.extensions[]' "$CONFIG")
+    done < <(jq -r "$obj.extensions[]" "$CONFIG")
     [ "$ok" -eq 1 ] || return 1
   fi
 
@@ -154,14 +185,62 @@ is_checked() {
   while IFS= read -r pat; do
     # shellcheck disable=SC2254
     case "$f" in $pat) ok=1; break ;; esac
-  done < <(jq -r '.quality.include // ["*"] | .[]' "$CONFIG")
+  done < <(jq -r "$obj.include // [\"*\"] | .[]" "$CONFIG")
   [ "$ok" -eq 1 ] || return 1
 
   while IFS= read -r pat; do
     # shellcheck disable=SC2254
     case "$f" in $pat) return 1 ;; esac
-  done < <(jq -r '.quality.exclude // ["vendor/*", "*/vendor/*", "node_modules/*", "*/node_modules/*"] | .[]' "$CONFIG")
+  done < <(jq -r "$obj.exclude // [\"vendor/*\", \"*/vendor/*\", \"node_modules/*\", \"*/node_modules/*\"] | .[]" "$CONFIG")
   return 0
+}
+
+# Checks that a path relative to QROOT is a file fix/lint/analyze cover.
+is_checked() {
+  is_eligible "$1" && matches_filters .quality "$1"
+}
+
+# Prints the number of .quality.checks entries.
+check_count() {
+  jq -r '.quality.checks // [] | length' "$CONFIG"
+}
+
+# Checks that a path relative to QROOT is a file the check number $1 covers.
+is_checked_by() {
+  is_eligible "$2" && matches_filters ".quality.checks[$1]" "$2"
+}
+
+# Checks that any part of the configuration (fix/lint/analyze or a check) covers a file.
+is_covered() {
+  local i=0 n
+  is_checked "$1" && return 0
+  is_eligible "$1" || return 1
+  n=$(check_count)
+  while [ "$i" -lt "$n" ]; do
+    matches_filters ".quality.checks[$i]" "$1" && return 0
+    i=$((i + 1))
+  done
+  return 1
+}
+
+# Reads the check number $1 into CMD, CHECK_NAME, CHECK_FILES ("true": the files
+# are appended to the command; "false": the command checks the whole project)
+# and CHECK_ON_EDIT ("true": also after each file edit). A string command runs
+# through bash -c, with the files as its arguments.
+read_check() {
+  local i="$1" line
+  CMD=()
+  CHECK_NAME=$(jq -r ".quality.checks[$i].name" "$CONFIG")
+  CHECK_FILES=$(jq -r ".quality.checks[$i] | if .files == false then \"false\" else \"true\" end" "$CONFIG")
+  CHECK_ON_EDIT=$(jq -r ".quality.checks[$i] | if has(\"onEdit\") then (.onEdit | tostring)
+      else (.files != false | tostring) end" "$CONFIG")
+  if [ "$(jq -r ".quality.checks[$i].command | type" "$CONFIG")" = "string" ]; then
+    CMD=(bash -c "$(jq -r ".quality.checks[$i].command" "$CONFIG")"' "$@"' taskflow-check)
+  else
+    while IFS= read -r line; do
+      CMD+=("$line")
+    done < <(jq -r ".quality.checks[$i].command[]" "$CONFIG")
+  fi
 }
 
 # Runs a command in QROOT, inside DDEV or directly according to .quality.runner.
@@ -213,27 +292,57 @@ filter_noise() {
   grep -v -e "Failed to execute command" -e "^OCI runtime exec failed"
 }
 
-# Runs lint and analyze for files of one repository (paths relative to QROOT,
+# Runs lint, analyze and .quality.checks for files of one repository (paths relative to QROOT,
 # load_config must have succeeded). Prints a report and returns RC_OK,
 # RC_VIOLATIONS or RC_UNAVAILABLE (nothing failed, but a tool could not run).
 check_group() {
-  local key out rc result=$RC_OK
-  for key in lint analyze; do
-    read_cmd "$key"
-    [ "${#CMD[@]}" -gt 0 ] || continue
-    # Tools must not read stdin: callers iterate over lists fed through it.
-    out=$(run_tool "${CMD[@]}" "$@" 2>&1 </dev/null 3<&-); rc=$?
-    if [ "$rc" -eq 0 ]; then
-      continue
-    elif is_unavailable_rc "$rc"; then
-      echo "== $key: tool unavailable in $QROOT =="
-      echo "$out" | filter_noise | head -5
+  local key out rc result=$RC_OK f i n
+  local -a base=() sel=()
+
+  # Adds the outcome of one tool run ($1 label, $2 output, $3 exit code) to result.
+  record() {
+    if [ "$3" -eq 0 ]; then
+      return 0
+    elif is_unavailable_rc "$3"; then
+      echo "== $1: tool unavailable in $QROOT =="
+      echo "$2" | filter_noise | head -5
       [ "$result" -eq "$RC_VIOLATIONS" ] || result=$RC_UNAVAILABLE
     else
-      echo "== $key: $QROOT =="
-      echo "$out" | filter_noise
+      echo "== $1: $QROOT =="
+      echo "$2" | filter_noise
       result=$RC_VIOLATIONS
     fi
+  }
+
+  for f in "$@"; do
+    is_checked "$f" && base+=("$f")
+  done
+  if [ "${#base[@]}" -gt 0 ]; then
+    for key in lint analyze; do
+      read_cmd "$key"
+      [ "${#CMD[@]}" -gt 0 ] || continue
+      # Tools must not read stdin: callers iterate over lists fed through it.
+      out=$(run_tool "${CMD[@]}" "${base[@]}" 2>&1 </dev/null 3<&-); rc=$?
+      record "$key" "$out" "$rc"
+    done
+  fi
+
+  n=$(check_count); i=0
+  while [ "$i" -lt "$n" ]; do
+    sel=()
+    for f in "$@"; do
+      is_checked_by "$i" "$f" && sel+=("$f")
+    done
+    if [ "${#sel[@]}" -gt 0 ]; then
+      read_check "$i"
+      if [ "$CHECK_FILES" = "true" ]; then
+        out=$(run_tool "${CMD[@]}" "${sel[@]}" 2>&1 </dev/null 3<&-); rc=$?
+      else
+        out=$(run_tool "${CMD[@]}" 2>&1 </dev/null 3<&-); rc=$?
+      fi
+      record "$CHECK_NAME" "$out" "$rc"
+    fi
+    i=$((i + 1))
   done
   return $result
 }
@@ -272,7 +381,7 @@ check_files() {
       fi
     fi
     [ -n "$prev" ] || continue
-    is_checked "$rel" && group+=("$rel")
+    is_covered "$rel" && group+=("$rel")
   done 3<<EOF
 $lines
 EOF

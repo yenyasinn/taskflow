@@ -41,7 +41,10 @@ Gather facts, inventing nothing:
   the task process (`docs.*`);
 - linter and test configs (`phpcs.xml*`, `phpstan.neon*`, `phpunit.xml*`, `.eslintrc*`,
   `eslint.config.*`, `pyproject.toml`, `Makefile`, `Taskfile*`, `.gitlab-ci.yml`) →
-  the `quality.*` and `tests.command` commands; CI shows which checks are mandatory;
+  the `quality.*` and `tests.command` commands; CI shows which checks are mandatory. CI
+  checks that are not PHP/JS linters — a spell checker, a translation or schema
+  validator — go to `quality.checks` with their own file filters (`files: false` for a
+  whole-project check), so the agent sees their failures before the MR;
 - where the project's own code lives and where third-party code does (`vendor`, `node_modules`, core, contrib) →
   `quality.include` and `quality.exclude`. Remember that `*` in patterns also matches `/`;
 - `.ddev/` → `quality.runner: "auto"` and `ddev exec` in `tests.command`;

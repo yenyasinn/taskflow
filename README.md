@@ -226,13 +226,31 @@ approve the plan:
 ## Code quality checks
 
 Checks are enabled only in repositories whose `.claude/taskflow.json` has a `quality`
-section; elsewhere the hooks do nothing. Three commands can be configured:
+section; elsewhere the hooks do nothing. Three commands and a list of further checks can
+be configured:
 
 - `fix` — auto-fixer (e.g. phpcbf), runs after each edit of a file;
 - `lint` — style check (e.g. PHPCS), runs after each edit, before each reply, and in the
   manual check;
 - `analyze` — static analysis (e.g. PHPStan), runs before each reply and in the manual
   check.
+
+Further checks go to `quality.checks`, each with its own file filters, for example a spell
+checker over code and docs or a translation validator over the whole project:
+
+```json
+"checks": [
+  {"name": "spelling", "command": "node_modules/.bin/cspell --no-progress --no-summary",
+   "include": ["app/*", "docs/*"]},
+  {"name": "translations", "command": "php scripts/translations-validate.php",
+   "include": ["app/*", "translations/*"], "files": false}
+]
+```
+
+A check with files (the default) gets the matching files appended and also runs after
+each edit; a whole-project check (`files: false`) runs once before each reply and in the
+manual check when one of its files changed. A command is an array of strings or one
+string run through `bash -c`. Details: [references/config.md](references/config.md).
 
 How they run:
 

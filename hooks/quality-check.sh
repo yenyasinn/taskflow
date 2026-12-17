@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manual code quality check, called by the develop skill before review and commit:
 #   quality-check.sh <file>...
-# Runs .quality.lint and .quality.analyze of each file's repository on the given
+# Runs .quality.lint, .quality.analyze and .quality.checks of each file's repository on the given
 # files (absolute or relative to the current directory). Files outside a git
 # repository, in repositories without "quality", or not covered by include/
 # exclude/extensions are skipped.
