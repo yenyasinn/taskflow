@@ -64,7 +64,7 @@
 
 | Ключ | Что это | Пример |
 |---|---|---|
-| `rules` | правила проекта по ролям: «роль → список файлов»; файл целиком относится к своей роли | `"review": [".claude/taskflow/review.md"]` |
+| `rules` | правила проекта по ролям: «роль → список файлов»; файл целиком относится к своей роли | `"code-reviewer": [".claude/taskflow/code-reviewer.md"]` |
 | `stackProfiles` | свои профили стека в проекте: один файл с разделами General, Plan, Implementation, Review, Tests | `[".claude/stacks/drupal.md"]` |
 | `stack` | профили в плагине: одно имя или список для нескольких стеков; на файл проекта указать им нельзя | `"drupal"` или `["drupal", "js"]` → `references/stacks/drupal.md`, `references/stacks/js.md` |
 | `docs` | справочник «тема → документ»: `tests`, `quality`, `workflow` и свои темы | `"tests": "docs/phpunit-test.md"` |
@@ -76,11 +76,11 @@
 | Кто | `rules` | Профили стека (разделы) | `docs` |
 |---|---|---|---|
 | `develop`, реализация (шаг 4) | `general`, `implementation` | General, Implementation | `tests`, `quality`, `workflow` |
-| `develop`, шаг плана | `planReview` | — | — |
-| `develop`, после MR | `afterMr` | — | — |
-| `plan-architect` | `general`, `plan` | General, Plan | все темы, в том числе свои |
-| `code-reviewer` | `general`, `review` | General, Review | `tests` (если в диффе есть тесты) |
-| `test-writer` | `general`, `tests` | General, Tests | `tests` (читает целиком) |
+| `develop`, шаг плана | `plan-review` | — | — |
+| `develop`, после MR | `after-mr` | — | — |
+| `plan-architect` | `general`, `plan-architect` | General, Plan | все темы, в том числе свои |
+| `code-reviewer` | `general`, `code-reviewer` | General, Review | `tests` (если в диффе есть тесты) |
+| `test-writer` | `general`, `test-writer` | General, Tests | `tests` (читает целиком) |
 
 Правило, которое никто не читает, молча не действует, поэтому ключ выбирают по тому, кто
 должен правило выполнить. Через `docs` правило ревьюеру и автору тестов не передать: свою
@@ -91,12 +91,12 @@
 | Правило | Куда |
 |---|---|
 | для этого проекта, всем ролям | `rules.general` |
-| как писать код | `rules.implementation`; чтобы ревьюер его проверял — ещё строка в `rules.review` или само правило в `general` |
-| что учесть в плане | `rules.plan` |
-| проектный пункт ревью | `rules.review` |
-| особенности тестов проекта | `rules.tests`; как вообще писать и запускать тесты — `docs.tests` |
-| когда плану нужна независимая рецензия | `rules.planReview` |
-| напоминание после MR | `rules.afterMr` |
+| как писать код | `rules.implementation`; чтобы ревьюер его проверял — ещё строка в `rules.code-reviewer` или само правило в `general` |
+| что учесть в плане | `rules.plan-architect` |
+| проектный пункт ревью | `rules.code-reviewer` |
+| особенности тестов проекта | `rules.test-writer`; как вообще писать и запускать тесты — `docs.tests` |
+| когда плану нужна независимая рецензия | `rules.plan-review` |
+| напоминание после MR | `rules.after-mr` |
 | правила стека, особые для этого проекта | раздел файла из `stackProfiles` |
 | для всех проектов на стеке | раздел `references/stacks/<стек>.md` в плагине |
 
@@ -108,12 +108,12 @@
   "stackProfiles": [".claude/stacks/drupal.md", ".claude/stacks/js.md"],
   "rules": {
     "general": [".claude/taskflow/general.md"],
-    "plan": [".claude/taskflow/plan.md"],
+    "plan-architect": [".claude/taskflow/plan-architect.md"],
     "implementation": [".claude/taskflow/implementation.md"],
-    "review": [".claude/taskflow/review.md"],
-    "tests": [".claude/taskflow/tests.md"],
-    "planReview": [".claude/taskflow/plan-review.md"],
-    "afterMr": [".claude/taskflow/after-mr.md"]
+    "code-reviewer": [".claude/taskflow/code-reviewer.md"],
+    "test-writer": [".claude/taskflow/test-writer.md"],
+    "plan-review": [".claude/taskflow/plan-review.md"],
+    "after-mr": [".claude/taskflow/after-mr.md"]
   }
 }
 ```

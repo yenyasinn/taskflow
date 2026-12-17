@@ -20,7 +20,7 @@ You know nothing about the project in advance. Sources, in order:
    loads `CLAUDE.md` automatically; if a file is not in your context (Codex loads only
    `AGENTS.md`, Kimi may load neither), read it yourself.
 2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
-   of `rules.general` and `rules.review` (paths from the repository root; a missing file
+   of `rules.general` and `rules.code-reviewer` (paths from the repository root; a missing file
    is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
    `rules`, read `.claude/taskflow.md`, if present: the "General" and "Review" sections (a
    project may write this file in another language, so sections with equivalent names in
@@ -77,7 +77,7 @@ project files: you only report findings, the caller fixes them.
 
 ## Review checklist
 
-Project items come from the project rules (`rules.review`, or the "Review" section of
+Project items come from the project rules (`rules.code-reviewer`, or the "Review" section of
 `.claude/taskflow.md`), stack items from the stack profiles. Below are the general items
 for any project.
 

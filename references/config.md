@@ -45,12 +45,12 @@ All keys are optional.
   "planApproval": "always",
   "rules": {
     "general": [".claude/taskflow/general.md"],
-    "plan": [".claude/taskflow/plan.md"],
+    "plan-architect": [".claude/taskflow/plan-architect.md"],
     "implementation": [".claude/taskflow/implementation.md"],
-    "review": [".claude/taskflow/review.md"],
-    "tests": [".claude/taskflow/tests.md"],
-    "planReview": [".claude/taskflow/plan-review.md"],
-    "afterMr": [".claude/taskflow/after-mr.md"]
+    "code-reviewer": [".claude/taskflow/code-reviewer.md"],
+    "test-writer": [".claude/taskflow/test-writer.md"],
+    "plan-review": [".claude/taskflow/plan-review.md"],
+    "after-mr": [".claude/taskflow/after-mr.md"]
   },
   "stackProfiles": [".claude/stacks/drupal.md"],
   "docs": {
@@ -210,20 +210,21 @@ them short and write only what is not in the project's `CLAUDE.md` and documenta
 ### `rules` in `.claude/taskflow.json`
 
 Each key is a role, the value is a list of files. A file belongs to its role as a whole and
-has no required sections. Any key can be omitted.
+has no required sections. Any key can be omitted. Name a file after its key
+(`.claude/taskflow/<key>.md`), so the key, the file and the agent that reads it match.
 
 | Key | Read by | Contents |
 |---|---|---|
 | `general` | everyone: the skill and all agents | rules that matter for any task (for example, "several sites on one codebase: check every change for all of them") |
-| `plan` | `plan-architect` | what the plan must take into account |
+| `plan-architect` | `plan-architect` | what the plan must take into account |
 | `implementation` | the `develop` skill, implementation step | how to write the code |
-| `review` | `code-reviewer` | project items for the reviewer's checklist (log format, cache conventions…) |
-| `tests` | `test-writer` | project test specifics, if they are not in `docs.tests` |
-| `planReview` | the `develop` skill | additional signs of a non-trivial task that needs an independent plan review |
-| `afterMr` | the `develop` skill | what to remind the user of after the MR is created |
+| `code-reviewer` | `code-reviewer` | project items for the reviewer's checklist (log format, cache conventions…) |
+| `test-writer` | `test-writer` | project test specifics, if they are not in `docs.tests` |
+| `plan-review` | the `develop` skill | additional signs of a non-trivial task that needs an independent plan review |
+| `after-mr` | the `develop` skill | what to remind the user of after the MR is created |
 
 A rule the implementer follows and the reviewer checks goes in `implementation` and is
-named in `review` ("check the `implementation` rules in the diff"), or goes in `general`.
+named in `code-reviewer` ("check the `implementation` rules in the diff"), or goes in `general`.
 
 Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profiles (in
 the order of `stack`).

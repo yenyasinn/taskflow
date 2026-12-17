@@ -12,8 +12,9 @@ Talk to the user in the user's language.
 above this file (`<root>/skills/init/SKILL.md`).
 
 The goal is to create `.claude/taskflow.json` in the repository root and, if there is something to say,
-project rule files by role in `.claude/taskflow/` (`general.md`, `plan.md`,
-`implementation.md`, `review.md`, `tests.md`, `plan-review.md`, `after-mr.md`), listed in the
+project rule files by role in `.claude/taskflow/` (`general.md`, `plan-architect.md`,
+`implementation.md`, `code-reviewer.md`, `test-writer.md`, `plan-review.md`, `after-mr.md`),
+named like their keys and listed in the
 `rules` key. Create only the files that have rules. The schema and meaning of the keys are in
 `<root>/references/config.md` (sections "Keys" and "Project rules"); read it first. An example of filled-in files for a Drupal project is
 `<root>/examples/drupal/`.

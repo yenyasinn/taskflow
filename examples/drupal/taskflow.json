@@ -20,11 +20,11 @@
   "plansDir": ".claude/plans",
   "rules": {
     "general": [".claude/taskflow/general.md"],
-    "plan": [".claude/taskflow/plan.md"],
-    "review": [".claude/taskflow/review.md"],
-    "tests": [".claude/taskflow/tests.md"],
-    "planReview": [".claude/taskflow/plan-review.md"],
-    "afterMr": [".claude/taskflow/after-mr.md"]
+    "plan-architect": [".claude/taskflow/plan-architect.md"],
+    "code-reviewer": [".claude/taskflow/code-reviewer.md"],
+    "test-writer": [".claude/taskflow/test-writer.md"],
+    "plan-review": [".claude/taskflow/plan-review.md"],
+    "after-mr": [".claude/taskflow/after-mr.md"]
   },
   "docs": {
     "tests": "docs/phpunit-test.md",

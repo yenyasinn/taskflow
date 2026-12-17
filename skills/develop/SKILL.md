@@ -39,8 +39,9 @@ it is needed for tests, quality checks, review and commits.
    in the task URL, or by the `origin` of the subdirectories. If it is ambiguous, ask the
    user. Then work in that repository: run commands there and read its settings below.
 1. Read `.claude/taskflow.json` in the repository root, if it exists. Project rules are the
-   files of its `rules` key, by role (`general`, `plan`, `implementation`, `review`,
-   `tests`, `planReview`, `afterMr`; paths from the repository root); without `rules`, the
+   files of its `rules` key, by role (`general`, `plan-architect`, `implementation`,
+   `code-reviewer`, `test-writer`, `plan-review`, `after-mr`; paths from the repository
+   root); without `rules`, the
    sections of `.claude/taskflow.md`, if it exists ("General", "Plan", …, possibly with
    equivalent names in another language). Below, "project rules `<key>`" means the files of
    `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. The
@@ -159,7 +160,7 @@ Review is needed if at least one of these holds:
 - the task is about payments, money, orders, access rights or security;
 - shared code that many places depend on changes (base classes, shared services),
   cache or routing;
-- a criterion from project rules `planReview` holds (in `.claude/taskflow.md` — the "Plan
+- a criterion from project rules `plan-review` holds (in `.claude/taskflow.md` — the "Plan
   review is needed if" section or its equivalent in another language);
 - the plan is longer than ~15 KB or it still has blocking open questions.
 
@@ -368,7 +369,7 @@ Push and MR:
    Do not add a line like `Closes #<number>` to the description: the task is closed by the project
    process, not automatically on merge.
 3. If the task comes from a tracker, move it to the "in review" status (see "Changing the task status").
-4. Carry out the reminders from project rules `afterMr` (in `.claude/taskflow.md` — the
+4. Carry out the reminders from project rules `after-mr` (in `.claude/taskflow.md` — the
    "After MR" section or its equivalent in another language), if there are any.
 5. Return the MR link to the user.
 

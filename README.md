@@ -66,7 +66,7 @@ Rules come in four layers; on a conflict the higher one wins:
 
 | Key | What it is | Example |
 |---|---|---|
-| `rules` | project rules by role: "role → list of files"; each file belongs to its role as a whole | `"review": [".claude/taskflow/review.md"]` |
+| `rules` | project rules by role: "role → list of files"; each file belongs to its role as a whole | `"code-reviewer": [".claude/taskflow/code-reviewer.md"]` |
 | `stackProfiles` | the project's own stack profiles: one file with the sections General, Plan, Implementation, Review, Tests | `[".claude/stacks/drupal.md"]` |
 | `stack` | the profiles in the plugin: one name or a list for several stacks; cannot point to a project file | `"drupal"` or `["drupal", "js"]` → `references/stacks/drupal.md`, `references/stacks/js.md` |
 | `docs` | a map "topic → document": `tests`, `quality`, `workflow` and custom topics | `"tests": "docs/phpunit-test.md"` |
@@ -78,11 +78,11 @@ Paths are relative to the repository root, a missing file is skipped.
 | Reader | `rules` | Stack profiles (sections) | `docs` |
 |---|---|---|---|
 | `develop`, implementation (step 4) | `general`, `implementation` | General, Implementation | `tests`, `quality`, `workflow` |
-| `develop`, plan step | `planReview` | — | — |
-| `develop`, after the MR | `afterMr` | — | — |
-| `plan-architect` | `general`, `plan` | General, Plan | every topic, custom ones too |
-| `code-reviewer` | `general`, `review` | General, Review | `tests` (when the diff has tests) |
-| `test-writer` | `general`, `tests` | General, Tests | `tests` (read in full) |
+| `develop`, plan step | `plan-review` | — | — |
+| `develop`, after the MR | `after-mr` | — | — |
+| `plan-architect` | `general`, `plan-architect` | General, Plan | every topic, custom ones too |
+| `code-reviewer` | `general`, `code-reviewer` | General, Review | `tests` (when the diff has tests) |
+| `test-writer` | `general`, `test-writer` | General, Tests | `tests` (read in full) |
 
 A rule nobody reads is silently ignored, so choose the key by who must follow the rule.
 `docs` is no way to give a rule to the reviewer or the test writer: a custom topic is seen by
@@ -93,12 +93,12 @@ A rule nobody reads is silently ignored, so choose the key by who must follow th
 | The rule | Put it |
 |---|---|
 | for this project, every role | `rules.general` |
-| how to write the code | `rules.implementation`; to have the reviewer check it, also a line in `rules.review` or the rule in `general` |
-| what the plan must consider | `rules.plan` |
-| a project checklist item for review | `rules.review` |
-| project test specifics | `rules.tests`; how to write and run tests in general — `docs.tests` |
-| when the plan needs an independent review | `rules.planReview` |
-| a reminder after the merge request | `rules.afterMr` |
+| how to write the code | `rules.implementation`; to have the reviewer check it, also a line in `rules.code-reviewer` or the rule in `general` |
+| what the plan must consider | `rules.plan-architect` |
+| a project checklist item for review | `rules.code-reviewer` |
+| project test specifics | `rules.test-writer`; how to write and run tests in general — `docs.tests` |
+| when the plan needs an independent review | `rules.plan-review` |
+| a reminder after the merge request | `rules.after-mr` |
 | stack rules specific to this project | a section of a file in `stackProfiles` |
 | for every project on the stack | a section of `references/stacks/<stack>.md` in the plugin |
 
@@ -110,12 +110,12 @@ Example:
   "stackProfiles": [".claude/stacks/drupal.md", ".claude/stacks/js.md"],
   "rules": {
     "general": [".claude/taskflow/general.md"],
-    "plan": [".claude/taskflow/plan.md"],
+    "plan-architect": [".claude/taskflow/plan-architect.md"],
     "implementation": [".claude/taskflow/implementation.md"],
-    "review": [".claude/taskflow/review.md"],
-    "tests": [".claude/taskflow/tests.md"],
-    "planReview": [".claude/taskflow/plan-review.md"],
-    "afterMr": [".claude/taskflow/after-mr.md"]
+    "code-reviewer": [".claude/taskflow/code-reviewer.md"],
+    "test-writer": [".claude/taskflow/test-writer.md"],
+    "plan-review": [".claude/taskflow/plan-review.md"],
+    "after-mr": [".claude/taskflow/after-mr.md"]
   }
 }
 ```

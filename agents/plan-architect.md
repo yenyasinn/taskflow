@@ -20,7 +20,7 @@ You work in someone else's project and know nothing about it in advance. Sources
    loads `CLAUDE.md` automatically; if a file is not in your context (Codex loads only
    `AGENTS.md`, Kimi may load neither), read it yourself.
 2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
-   of `rules.general` and `rules.plan` (paths from the repository root; a missing file
+   of `rules.general` and `rules.plan-architect` (paths from the repository root; a missing file
    is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
    `rules`, read `.claude/taskflow.md`, if present: the "General" and "Plan" sections (a
    project may write this file in another language, so sections with equivalent names in

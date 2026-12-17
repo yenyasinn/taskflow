@@ -22,7 +22,7 @@ Before writing tests, you MUST learn the project's conventions:
    not exist, find the test rules in `CLAUDE.md` / `AGENTS.md` and the documents they
    reference (read them yourself if they are not in your context).
 2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
-   of `rules.general` and `rules.tests` (paths from the repository root; a missing file
+   of `rules.general` and `rules.test-writer` (paths from the repository root; a missing file
    is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
    `rules`, read `.claude/taskflow.md`, if present: the "General" and "Tests" sections (a
    project may write this file in another language, so sections with equivalent names in
