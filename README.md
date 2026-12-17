@@ -259,8 +259,10 @@ checker over code and docs or a translation validator over the whole project:
 
 A check with files (the default) gets the matching files appended and also runs after
 each edit; a whole-project check (`files: false`) runs once before each reply and in the
-manual check when one of its files changed. A command is an array of strings or one
-string run through `bash -c`. Details: [references/config.md](references/config.md).
+manual check when one of its files changed; it sees the whole working tree, so its
+failure is reported but never blocks. A command is an array of strings or one string run
+through `bash -c`, with the files where it names `"$@"` (or at its end). Details:
+[references/config.md](references/config.md).
 
 How they run:
 
@@ -268,7 +270,7 @@ How they run:
   and before committing. This is the real gate: the Stop hook fires only when a turn ends,
   which can be after the push;
 - the Stop hook checks only the files the session edited, never a developer's unrelated
-  local changes;
+  local changes (a whole-project check from `checks` is the exception: it only reports);
 - each file is checked against the settings of the git repository it belongs to, so a
   workspace with several repositories works;
 - a tool that cannot run (missing binary, DDEV stopped) is reported but never blocks work;

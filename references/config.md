@@ -164,19 +164,28 @@ All keys are optional.
     docs, a translation validator over the whole project, and the like. Each entry:
     - `name` — a label for reports (required);
     - `command` — an array of strings, like the commands above, or one string that runs
-      through `bash -c` (so `&&`, `|` and variables work); it runs through `runner` like
+      through `bash -c`, so `&&`, `|` and variables work. The files are its positional
+      arguments: put `"$@"` where they go (`set -o pipefail; cspell "$@" | grep -v
+      Warning`); a string without `"$@"` gets it appended at the end, and a string that
+      chains commands (`|`, `;`, `&`, `#`) without `"$@"` is a configuration error, so the
+      files never reach the wrong command. In a pipeline the exit code is the last
+      command's unless the string sets `pipefail`. The command runs through `runner` like
       the other commands, so do not prefix `ddev exec`;
     - `include`, `exclude`, `extensions` — its own filters with the same syntax and
       defaults as above (they do not inherit the `quality` ones);
-    - `files` — `true` (default): the matching files are appended to the command;
+    - `files` — `true` (default): the command gets the matching files;
       `false`: the command checks the whole project and runs without file arguments,
-      once, when at least one matching file is among the checked ones;
+      once, when at least one matching file is among the checked ones. A whole-project
+      check sees the whole working tree, including old violations and the developer's
+      unrelated changes, so its failure never blocks: the hooks report it, and the
+      script exits with code 4 when nothing else failed;
     - `onEdit` — whether the check also runs after each file edit; by default `true`
       for `files: true` and `false` for `files: false` (a whole-project check is usually
       too slow for every edit). Every check runs before the reply and in the script.
 
     Exit code 0 means passed, 125–127 means the tool could not run (never blocks), any
-    other code means violations.
+    other code means violations. The hooks run with the runtime's limits (Claude Code:
+    60 s after an edit, 300 s before the reply), so keep `onEdit` for fast checks.
 
   Commands, `include`, `exclude` and `extensions` are arrays of strings (a `checks` command
   may also be one string); a wrong type, an unknown `runner`/`fixScope` value, a malformed
@@ -225,6 +234,11 @@ has no required sections. Any key can be omitted. Name a file after its key
 
 A rule the implementer follows and the reviewer checks goes in `implementation` and is
 named in `code-reviewer` ("check the `implementation` rules in the diff"), or goes in `general`.
+
+In taskflow 0.4–0.5 the keys `plan-architect`, `code-reviewer`, `test-writer`,
+`plan-review` and `after-mr` were called `plan`, `review`, `tests`, `planReview` and
+`afterMr`. Rename them (and, for consistency, the files); the `develop` skill and `init`
+point out the old keys.
 
 Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profiles (in
 the order of `stack`).

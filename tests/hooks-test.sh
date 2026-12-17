@@ -353,9 +353,10 @@ file_hook "$REPO/src/t.php" ck; check "lint passes, check fails: blocks" 2 $? "C
 grep -q "lint passed for src/t.php" "$TMP/err" && pass "lint result kept next to the check failure" || fail "lint result missing"
 echo ok >docs/a.md; echo ok >src/t.php; echo PROJBAD >docs/p.md
 file_hook "$REPO/docs/p.md" ck
-stop_hook false ck; check "stop hook runs a project check" 2 $? "PROJBAD found"
+stop_hook false ck; check "failed project check is reported, not blocking" 0 $? "whole-project check failed"
+stop_hook false ck; check_absent "failed project check is reported once per state" "whole-project check failed"
 grep -q "args=0" bin/project.args && pass "project check gets no file arguments" || fail "project check got files"
-manual docs/ok.md; check "manual check runs a project check" 1 $? "== project"
+manual docs/ok.md; check "manual check: only a project check failed, exit 4" 4 $? "violations may be outside"
 manual src/clean.php; check "project check skipped without its files" 0 $? "passed"
 rm -f docs/p.md
 config '{"quality":{"runner":"local","checks":[{"name":"s","command":"./bin/spell --flag","include":["docs/*"]}]}}'
@@ -365,7 +366,14 @@ grep -qx -- "--flag" bin/spell.args && grep -qx "docs/sp ace.md" bin/spell.args 
   && pass "string command keeps its words and gets the file as one argument" || fail "string command arguments"
 config '{"quality":{"runner":"local","checks":[{"name":"p","command":["./bin/project"],"include":["docs/*"],"files":false,"onEdit":true}]}}'
 : >bin/project.args; echo PROJBAD >docs/q.md
-file_hook "$REPO/docs/ok.md" ck; check "project check with onEdit runs after an edit" 2 $? "Check p failed"
+file_hook "$REPO/docs/ok.md" ck; check "project check with onEdit informs, not blocks" 0 $? "whole-project check p failed"
+check_json "project check context is valid JSON"
+: >bin/project.args
+patch_hook "*** Begin Patch
+*** Update File: docs/ok.md
+*** Update File: docs/a.md
+*** End Patch" ck
+[ "$(wc -l <bin/project.args | tr -d ' ')" = 1 ] && pass "project check runs once for a patch of two files" || fail "project check ran $(wc -l <bin/project.args) times"
 rm -f docs/q.md
 config '{"quality":{"runner":"local","checks":[{"name":"m","command":["./bin/missing"],"include":["docs/*"]}]}}'
 file_hook "$REPO/docs/ok.md" ck; check "missing check tool does not block" 0 $? "m unavailable"
@@ -375,6 +383,44 @@ for bad in '{"quality":{"checks":{}}}' '{"quality":{"checks":[{"command":["x"]}]
   config "$bad"
   file_hook "$REPO/docs/ok.md" ck; check "invalid checks reported, not blocking: $bad" 0 $? "quality.checks"
 done
+
+echo "== checks: string commands, filters, state"
+echo ok >docs/keep.md
+config '{"quality":{"runner":"local","checks":[{"name":"pipe","command":"./bin/spell | tee","include":["docs/*"]}]}}'
+manual docs/keep.md; check "pipeline without \"\$@\" is a config error" 3 $? 'put "\$@" where the files go'
+grep -qx ok docs/keep.md && pass "checked file left intact" || fail "checked file was overwritten"
+config '{"quality":{"runner":"local","checks":[{"name":"pipe","command":"set -o pipefail; ./bin/spell \"$@\" | cat","include":["docs/*"]}]}}'
+: >bin/spell.args; echo TYPO >docs/pp.md
+manual docs/pp.md; check "pipeline with explicit \"\$@\" gets the files" 1 $? "TYPO found"
+grep -qx "docs/pp.md" bin/spell.args && pass "files reach the command named by \"\$@\"" || fail "files did not reach the check"
+config '{"quality":{"runner":"local","checks":[{"name":"x","command":"   "}]}}'
+file_hook "$REPO/docs/ok.md" ck; check "whitespace-only command is a config error" 0 $? "quality.checks"
+config '{"quality":{"runner":"local","checks":[1]}}'
+file_hook "$REPO/docs/ok.md" ck; check "non-object check is a config error" 0 $? "must be an object"
+config '{"quality":{"runner":"local","checks":[{"name":"","command":"x"}]}}'
+file_hook "$REPO/docs/ok.md" ck; check "empty name is a config error" 0 $? "name must be"
+config '{"quality":{"runner":"local","checks":[{"name":"s","command":["./bin/spell"],"include":["docs/*"],"exclude":["docs/skip/*"],"extensions":["md"]}]}}'
+mkdir -p docs/skip; echo TYPO >docs/skip/s.md; echo TYPO >docs/t.txt
+file_hook "$REPO/docs/skip/s.md" ck; check "check exclude" 0 $?
+file_hook "$REPO/docs/t.txt" ck; check "check extensions" 0 $?
+check_absent "excluded files not checked" "TYPO found"
+config '{"quality":{"runner":"local","checks":[{"name":"s","command":["./bin/spell"],"include":["docs/*"]}]}}'
+: >bin/lint.args; echo BAD >src/only.php
+file_hook "$REPO/src/only.php" ok1; check "checks-only config ignores files outside the checks" 0 $?
+[ -s bin/lint.args ] && fail "fix/lint ran without commands" || pass "no fix/lint without commands"
+stop_hook false ok1; check "file outside the checks is not recorded for the stop" 0 $?
+echo TYPO >docs/st.md
+file_hook "$REPO/docs/st.md" st
+stop_hook false st; check "stop blocks on a file covered only by a check" 2 $? "TYPO found"
+stop_hook true st; check "no second block without changes" 0 $? "no changes after the last report"
+echo '{"strict":false}' >cfg.json
+config '{"quality":{"runner":"local","checks":[{"name":"s","command":["./bin/spell","--config=cfg.json"],"include":["docs/*"]}]}}'
+echo ok >docs/st.md
+stop_hook false st; check "stop passes after the fix" 0 $?
+: >bin/spell.args
+stop_hook false st; [ -s bin/spell.args ] && fail "unchanged state re-checked" || pass "unchanged state not re-checked"
+echo '{"strict":true}' >cfg.json
+stop_hook false st; [ -s bin/spell.args ] && pass "editing the check config re-checks" || fail "check config change ignored"
 REPO="$MAIN_REPO"; cd "$REPO" || exit 1
 
 echo "== ddev runner (fake ddev)"
@@ -394,6 +440,9 @@ config '{"quality":{"runner":"auto","include":["src/*"],"lint":["./bin/lint"]}}'
 echo BAD >'src/d$HOME`x`.php'; : >bin/lint.args
 file_hook "$REPO/src/d\$HOME\`x\`.php"; check "auto runner uses ddev exec --raw" 2 $? "BAD found"
 grep -qF 'src/d$HOME`x`.php' bin/lint.args && pass "special characters passed literally" || fail "argument was reinterpreted"
+config '{"quality":{"runner":"auto","checks":[{"name":"s","command":"./bin/lint","include":["src/*"]}]}}'
+echo BAD >src/ds.php
+file_hook "$REPO/src/ds.php"; check "string check command runs inside ddev exec" 2 $? "BAD found"
 touch .ddev/stopped
 config '{"quality":{"runner":"ddev","include":["src/*"],"lint":["./bin/lint"]}}'
 file_hook "$REPO/src/a.php"; check "runner ddev with stopped project does not block" 0 $? "DDEV project is not running"

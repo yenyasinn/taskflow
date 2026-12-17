@@ -12,6 +12,19 @@
 RC_OK=0
 RC_VIOLATIONS=1
 RC_UNAVAILABLE=3
+# Only whole-project checks (files: false) failed: the violations may be outside
+# the checked files, so callers report them instead of blocking.
+RC_PROJECT=4
+
+# Prints the worse of two group results: violations, then whole-project
+# failures, then unavailable tools, then success.
+worse_rc() {
+  local r
+  for r in "$RC_VIOLATIONS" "$RC_PROJECT" "$RC_UNAVAILABLE"; do
+    if [ "$1" -eq "$r" ] || [ "$2" -eq "$r" ]; then echo "$r"; return; fi
+  done
+  echo "$RC_OK"
+}
 
 # Hooks silently do nothing without jq/git. The manual check (TASKFLOW_STRICT=1)
 # must not report success then: it exits with RC_UNAVAILABLE and a message.
@@ -109,8 +122,11 @@ load_config() {
       else to_entries[] | .key as $i | .value |
         if type != "object" then "checks[\($i)] must be an object"
         elif (.name | type) != "string" or .name == "" then "checks[\($i)].name must be a non-empty string"
-        elif ((.command | type) == "string" and .command != "") or ((.command | strings) and (.command | length) > 0) | not
+        elif ((.command | type) == "string" and (.command | test("\\S"))) or ((.command | strings) and (.command | length) > 0) | not
           then "checks[\($i)].command must be a string or a non-empty array of strings"
+        elif .files != false and (.command | type) == "string"
+             and (.command | test("[|;&#\n]")) and (.command | test("\\$[@*]") | not)
+          then "checks[\($i)].command chains commands or has a comment: put \"$@\" where the files go"
         elif [.include, .exclude, .extensions | select(. != null) | strings | not] | any
           then "checks[\($i)]: include, exclude and extensions must be arrays of strings"
         elif [.files, .onEdit | select(. != null) | type != "boolean"] | any
@@ -195,9 +211,12 @@ matches_filters() {
   return 0
 }
 
-# Checks that a path relative to QROOT is a file fix/lint/analyze cover.
+# Checks that a path relative to QROOT is a file fix/lint/analyze cover. Without
+# any of the three commands no file is covered (a config may have only checks).
 is_checked() {
-  is_eligible "$1" && matches_filters .quality "$1"
+  is_eligible "$1" || return 1
+  jq -e '.quality | [.fix, .lint, .analyze] | any(. != null and length > 0)' "$CONFIG" >/dev/null 2>&1 || return 1
+  matches_filters .quality "$1"
 }
 
 # Prints the number of .quality.checks entries.
@@ -224,9 +243,11 @@ is_covered() {
 }
 
 # Reads the check number $1 into CMD, CHECK_NAME, CHECK_FILES ("true": the files
-# are appended to the command; "false": the command checks the whole project)
+# are passed to the command; "false": the command checks the whole project)
 # and CHECK_ON_EDIT ("true": also after each file edit). A string command runs
-# through bash -c, with the files as its arguments.
+# through bash -c with the files as its positional arguments: a string that
+# names "$@" or "$*" places them itself (e.g. in a pipeline), any other string
+# gets "$@" appended at its end.
 read_check() {
   local i="$1" line
   CMD=()
@@ -235,7 +256,12 @@ read_check() {
   CHECK_ON_EDIT=$(jq -r ".quality.checks[$i] | if has(\"onEdit\") then (.onEdit | tostring)
       else (.files != false | tostring) end" "$CONFIG")
   if [ "$(jq -r ".quality.checks[$i].command | type" "$CONFIG")" = "string" ]; then
-    CMD=(bash -c "$(jq -r ".quality.checks[$i].command" "$CONFIG")"' "$@"' taskflow-check)
+    line=$(jq -r ".quality.checks[$i].command" "$CONFIG")
+    case "$line" in
+      *'$@'* | *'$*'*) ;;
+      *) line="$line \"\$@\"" ;;
+    esac
+    CMD=(bash -c "$line" taskflow-check)
   else
     while IFS= read -r line; do
       CMD+=("$line")
@@ -294,19 +320,25 @@ filter_noise() {
 
 # Runs lint, analyze and .quality.checks for files of one repository (paths relative to QROOT,
 # load_config must have succeeded). Prints a report and returns RC_OK,
-# RC_VIOLATIONS or RC_UNAVAILABLE (nothing failed, but a tool could not run).
+# RC_VIOLATIONS, RC_PROJECT (only whole-project checks failed) or RC_UNAVAILABLE
+# (nothing failed, but a tool could not run).
 check_group() {
   local key out rc result=$RC_OK f i n
   local -a base=() sel=()
 
-  # Adds the outcome of one tool run ($1 label, $2 output, $3 exit code) to result.
+  # Adds the outcome of one tool run ($1 label, $2 output, $3 exit code,
+  # $4 "project" for a whole-project check) to result.
   record() {
     if [ "$3" -eq 0 ]; then
       return 0
     elif is_unavailable_rc "$3"; then
       echo "== $1: tool unavailable in $QROOT =="
       echo "$2" | filter_noise | head -5
-      [ "$result" -eq "$RC_VIOLATIONS" ] || result=$RC_UNAVAILABLE
+      result=$(worse_rc "$result" "$RC_UNAVAILABLE")
+    elif [ "${4:-}" = "project" ]; then
+      echo "== $1: whole-project check failed in $QROOT; the violations may be outside the changed files =="
+      echo "$2" | filter_noise
+      result=$(worse_rc "$result" "$RC_PROJECT")
     else
       echo "== $1: $QROOT =="
       echo "$2" | filter_noise
@@ -337,10 +369,11 @@ check_group() {
       read_check "$i"
       if [ "$CHECK_FILES" = "true" ]; then
         out=$(run_tool "${CMD[@]}" "${sel[@]}" 2>&1 </dev/null 3<&-); rc=$?
+        record "$CHECK_NAME" "$out" "$rc"
       else
         out=$(run_tool "${CMD[@]}" 2>&1 </dev/null 3<&-); rc=$?
+        record "$CHECK_NAME" "$out" "$rc" project
       fi
-      record "$CHECK_NAME" "$out" "$rc"
     fi
     i=$((i + 1))
   done
@@ -348,8 +381,7 @@ check_group() {
 }
 
 # Checks absolute file paths that may belong to different repositories.
-# Prints the combined report; returns the worst result (violations beat
-# unavailable tools). Repositories without quality checks are skipped.
+# Prints the combined report; returns the worst result (see worse_rc). Repositories without quality checks are skipped.
 check_files() {
   local f root rel prev="" result=$RC_OK rc
   local -a group=()
@@ -362,9 +394,7 @@ check_files() {
   flush() {
     [ -n "$prev" ] && [ "${#group[@]}" -gt 0 ] || return 0
     check_group "${group[@]}"; rc=$?
-    if [ "$rc" -eq "$RC_VIOLATIONS" ]; then result=$RC_VIOLATIONS
-    elif [ "$rc" -eq "$RC_UNAVAILABLE" ] && [ "$result" -eq "$RC_OK" ]; then result=$RC_UNAVAILABLE
-    fi
+    result=$(worse_rc "$result" "$rc")
   }
 
   while IFS='	' read -r -u 3 root rel; do
@@ -375,7 +405,7 @@ check_files() {
       if ! load_config "$root"; then
         if [ -n "$CONFIG_ERROR" ]; then
           echo "== config error == $CONFIG_ERROR"
-          [ "$result" -eq "$RC_VIOLATIONS" ] || result=$RC_UNAVAILABLE
+          result=$(worse_rc "$result" "$RC_UNAVAILABLE")
         fi
         prev=""; continue
       fi

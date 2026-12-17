@@ -44,7 +44,10 @@ it is needed for tests, quality checks, review and commits.
    root); without `rules`, the
    sections of `.claude/taskflow.md`, if it exists ("General", "Plan", …, possibly with
    equivalent names in another language). Below, "project rules `<key>`" means the files of
-   `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. The
+   `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. If
+   `rules` has keys of taskflow 0.4–0.5 (`plan`, `review`, `tests`, `planReview`,
+   `afterMr`), they are no longer read: tell the user in one line to rename them
+   (`plan-architect`, `code-reviewer`, `test-writer`, `plan-review`, `after-mr`). The
    schema and defaults are in `<root>/references/config.md`; read it if some key is unclear
    or there are no settings.
 2. Determine values missing from the settings yourself and do not ask the user:
@@ -285,14 +288,18 @@ The script runs `quality.lint`, `quality.analyze` and `quality.checks` on the fi
 configuration covers. Exit code: `0` — the check passed or there is nothing to check, `1` — there are
 violations (fix them and run again), `3` — the check could not run: a tool failed to start (for
 example, DDEV is stopped or `vendor` is not installed), `.claude/taskflow.json` is invalid, or `jq`
-is missing. Report this in the final report and do not present the check as passed.
+is missing. Report this in the final report and do not present the check as passed. `4` —
+only whole-project checks (`checks` with `files: false`) failed: their report may point to
+files outside the task. Fix what is in the task files; report the rest in the final
+report and do not fix unrelated code.
 
 Violations in lines you did not touch (old code) are not part of the task: do not rewrite
 unrelated code to fix them; mention them in the final report instead. If the fixer
 reformatted unrelated parts of a file, keep that out of the commit unless the project wants it.
 
-The plugin hooks additionally check every file after an edit (`quality.fix` and
-`quality.lint`; on success "taskflow: lint passed for …" appears in the context) and all
+The plugin hooks additionally check every file after an edit (`quality.fix`,
+`quality.lint` and the `quality.checks` entries with `onEdit`; on success "taskflow: lint
+passed for …" or "taskflow: <check name> passed for …" appears in the context) and all
 files changed during the turn at the end of the response. This is a safety net, not a replacement: the hook at the end of the response
 fires after the turn is already over, so before review and before committing
 rely on the script above.

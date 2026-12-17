@@ -10,7 +10,8 @@
 # Results:
 #  - violations the fixer could not fix: stderr + exit 2 (the agent must fix them);
 #  - success: additionalContext "lint passed", so the agent can tell the hook ran;
-#  - a tool that cannot run: additionalContext, exit 0 (never blocks).
+#  - a tool that cannot run, or a failed whole-project check (files: false):
+#    additionalContext, exit 0 (never blocks).
 input=$(cat)
 source "$(dirname "$0")/lib.sh"
 
@@ -92,6 +93,10 @@ $(echo "$out" | filter_noise)
   fi
 }
 
+# Whole-project checks already run in this hook call ("<root>#<index>" per line):
+# a patch with several files runs each of them once.
+PROJECT_DONE=""
+
 # Runs the .quality.checks entries with onEdit that cover one file.
 run_edit_checks() {
   local rel="$1" out rc i=0 n
@@ -99,12 +104,10 @@ run_edit_checks() {
   while [ "$i" -lt "$n" ]; do
     if is_checked_by "$i" "$rel"; then
       read_check "$i"
-      if [ "$CHECK_ON_EDIT" = "true" ]; then
-        if [ "$CHECK_FILES" = "true" ]; then
-          out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
-        else
-          out=$(run_tool "${CMD[@]}" 2>&1 </dev/null); rc=$?
-        fi
+      if [ "$CHECK_ON_EDIT" != "true" ]; then
+        :
+      elif [ "$CHECK_FILES" = "true" ]; then
+        out=$(run_tool "${CMD[@]}" "$rel" 2>&1 </dev/null); rc=$?
         if [ "$rc" -eq 0 ]; then
           context_add "taskflow: $CHECK_NAME passed for $rel."
         elif is_unavailable_rc "$rc"; then
@@ -113,6 +116,19 @@ run_edit_checks() {
           ERRORS="${ERRORS}Check $CHECK_NAME failed after editing $rel:
 $(echo "$out" | filter_noise)
 "
+        fi
+      elif ! printf '%s\n' "$PROJECT_DONE" | grep -qxF "$QROOT#$i"; then
+        PROJECT_DONE="$PROJECT_DONE$QROOT#$i
+"
+        # A whole-project check: its violations may be outside this file, so it
+        # informs the agent instead of blocking.
+        out=$(run_tool "${CMD[@]}" 2>&1 </dev/null); rc=$?
+        if [ "$rc" -eq 0 ]; then
+          context_add "taskflow: $CHECK_NAME passed."
+        elif is_unavailable_rc "$rc"; then
+          context_add "taskflow: $CHECK_NAME unavailable: $(echo "$out" | filter_noise | head -1)"
+        else
+          context_add "taskflow: whole-project check $CHECK_NAME failed; the violations may be outside $rel: $(echo "$out" | filter_noise | head -5 | tr '\n' ' ')"
         fi
       fi
     fi

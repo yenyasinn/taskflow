@@ -52,6 +52,16 @@ if [ "$rc" -eq "$RC_OK" ]; then
   echo "$hash" >"$sdir/passed"
   exit 0
 fi
+if [ "$rc" -eq "$RC_PROJECT" ]; then
+  # Only whole-project checks failed. Their violations may predate the session or
+  # sit in files it did not touch, so blocking would push the agent to fix
+  # unrelated code. Tell the user once per file state instead.
+  [ "$(cat "$sdir/project" 2>/dev/null)" = "$hash" ] && exit 0
+  echo "$hash" >"$sdir/project"
+  jq -n --arg m "taskflow: a whole-project check failed; the violations may be outside the edited files. $(echo "$report" | head -3 | tr '\n' ' ')" \
+    '{systemMessage: $m}'
+  exit 0
+fi
 if [ "$rc" -eq "$RC_UNAVAILABLE" ]; then
   # Never block on a broken environment. Re-check on every stop (the tools may come
   # back), but tell the user only once per file state.
