@@ -18,6 +18,14 @@
     "mrDescription": "Changes\n\n{changes}"
   },
   "plansDir": ".claude/plans",
+  "rules": {
+    "general": [".claude/taskflow/general.md"],
+    "plan": [".claude/taskflow/plan.md"],
+    "review": [".claude/taskflow/review.md"],
+    "tests": [".claude/taskflow/tests.md"],
+    "planReview": [".claude/taskflow/plan-review.md"],
+    "afterMr": [".claude/taskflow/after-mr.md"]
+  },
   "docs": {
     "tests": "docs/phpunit-test.md",
     "quality": "docs/code-quality.md",

@@ -21,11 +21,18 @@ Before writing tests, you MUST learn the project's conventions:
    command. Read the `docs.tests` document in full — this is a mandatory step. If it does
    not exist, find the test rules in `CLAUDE.md` / `AGENTS.md` and the documents they
    reference (read them yourself if they are not in your context).
-2. `.claude/taskflow.md`, if present: the "General" and "Tests" sections (a project may
-   write this file in another language, so sections with equivalent names in another
-   language count too).
-3. The stack profile `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller
-   passed `stack` or you determined it yourself: the "General" and "Tests" sections.
+2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
+   of `rules.general` and `rules.tests` (paths from the repository root; a missing file
+   is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
+   `rules`, read `.claude/taskflow.md`, if present: the "General" and "Tests" sections (a
+   project may write this file in another language, so sections with equivalent names in
+   another language count too).
+3. Stack profiles, if any: first the project profiles listed in `stackProfiles` of
+   `.claude/taskflow.json` (paths from the repository root; they take priority over the
+   plugin profile), then the plugin profile
+   `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller passed `stack` or you
+   determined it yourself: from each file, the "General" and "Tests" sections. A
+   missing file is skipped.
 4. The index of your memory: it collects the test pitfalls of this project.
 
 If the caller passed decisions or peculiarities of the task in the prompt, they take

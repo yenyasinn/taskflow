@@ -1,6 +1,6 @@
 ---
 name: "develop"
-description: "Full development cycle for a task in any project: load the task from GitLab/GitHub, create a branch from the parent branch, write a plan with self-checks and review, implement, test, check code quality, run an agent review, commit, push and open a Merge Request. Project specifics come from .claude/taskflow.json and .claude/taskflow.md."
+description: "Full development cycle for a task in any project: load the task from GitLab/GitHub, create a branch from the parent branch, write a plan with self-checks and review, implement, test, check code quality, run an agent review, commit, push and open a Merge Request. Project specifics come from .claude/taskflow.json and the project rule files it lists (or .claude/taskflow.md)."
 ---
 
 # Task development
@@ -38,9 +38,14 @@ it is needed for tests, quality checks, review and commits.
    workspace folder with several repositories), find the task's repository: by the project
    in the task URL, or by the `origin` of the subdirectories. If it is ambiguous, ask the
    user. Then work in that repository: run commands there and read its settings below.
-1. Read `.claude/taskflow.json` and `.claude/taskflow.md` in the repository root, if they
-   exist. The schema and defaults are in `<root>/references/config.md`;
-   read it if some key is unclear or there are no settings.
+1. Read `.claude/taskflow.json` in the repository root, if it exists. Project rules are the
+   files of its `rules` key, by role (`general`, `plan`, `implementation`, `review`,
+   `tests`, `planReview`, `afterMr`; paths from the repository root); without `rules`, the
+   sections of `.claude/taskflow.md`, if it exists ("General", "Plan", …, possibly with
+   equivalent names in another language). Below, "project rules `<key>`" means the files of
+   `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. The
+   schema and defaults are in `<root>/references/config.md`; read it if some key is unclear
+   or there are no settings.
 2. Determine values missing from the settings yourself and do not ask the user:
    - **tracker** — from `git remote get-url origin`: github.com → `github`; otherwise `gitlab`
      if the `mcp__gitlab__*` tools are available and the MCP points to the same GitLab:
@@ -150,9 +155,8 @@ Review is needed if at least one of these holds:
 - the task is about payments, money, orders, access rights or security;
 - shared code that many places depend on changes (base classes, shared services),
   cache or routing;
-- a criterion from the "Plan review is needed if" section of `.claude/taskflow.md` holds
-  (the project may write this file in another language, so sections with equivalent names in
-  another language count too);
+- a criterion from project rules `planReview` holds (in `.claude/taskflow.md` — the "Plan
+  review is needed if" section or its equivalent in another language);
 - the plan is longer than ~15 KB or it still has blocking open questions.
 
 If none holds, skip the stage and state in the summary "Independent plan review was skipped:
@@ -213,9 +217,10 @@ status").
 ## Step 4: Implementation
 
 Implement the task according to the approved plan. Follow the project rules: `CLAUDE.md`,
-the documents it references, `.claude/taskflow.md` and the stack profile
-`<root>/references/stacks/<stack>.md` (the "General" and "Implementation" sections),
-if it exists. Sections of `.claude/taskflow.md` may have equivalent names in another language. If behavior described in the project documentation changes, update the
+the documents it references, project rules `general` and `implementation` (without
+`rules`, the whole `.claude/taskflow.md`), and the "General" and "Implementation" sections of
+the stack profiles: the files of `stackProfiles`, which take priority, then
+`<root>/references/stacks/<stack>.md`, if it exists. If behavior described in the project documentation changes, update the
 documentation.
 
 Keep adding to the task files list. Do not commit along the way: commits are made in step 8,
@@ -359,8 +364,8 @@ Push and MR:
    Do not add a line like `Closes #<number>` to the description: the task is closed by the project
    process, not automatically on merge.
 3. If the task comes from a tracker, move it to the "in review" status (see "Changing the task status").
-4. Carry out the reminders from the "After MR" section of `.claude/taskflow.md` (or its
-   equivalent in another language), if it exists.
+4. Carry out the reminders from project rules `afterMr` (in `.claude/taskflow.md` — the
+   "After MR" section or its equivalent in another language), if there are any.
 5. Return the MR link to the user.
 
 ---
@@ -396,5 +401,5 @@ the needed one, do nothing.
 - Always work on a separate branch — never commit directly to `<parent>` or to the
   default branch.
 - Do not skip running tests (step 6.1), the quality check (6.2) and code review (step 7).
-- Project rules (`CLAUDE.md`, `.claude/taskflow.md`) take priority over the general rules of this
+- Project rules (`CLAUDE.md`, the `rules` files or `.claude/taskflow.md`, `stackProfiles`) take priority over the general rules of this
   skill if they conflict.

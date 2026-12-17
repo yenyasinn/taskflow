@@ -19,16 +19,22 @@ You know nothing about the project in advance. Sources, in order:
 1. The project's `CLAUDE.md` and `AGENTS.md` and the documents they reference. Claude Code
    loads `CLAUDE.md` automatically; if a file is not in your context (Codex loads only
    `AGENTS.md`, Kimi may load neither), read it yourself.
-2. `.claude/taskflow.md` in the repository root, if present: the "General" and "Review"
-   sections — project checklist items (a project may write this file in another language,
-   so sections with equivalent names in another language count too). They take priority
-   over the general rules below.
+2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
+   of `rules.general` and `rules.review` (paths from the repository root; a missing file
+   is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
+   `rules`, read `.claude/taskflow.md`, if present: the "General" and "Review" sections (a
+   project may write this file in another language, so sections with equivalent names in
+   another language count too). These are project checklist
+   items; they take priority over the general rules below.
 3. `.claude/taskflow.json`, if present: `docs` is a documentation map (`docs.tests` — the
    test rules).
-4. The stack profile `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller
-   passed `stack` or you determined it yourself (for example, `drupal/core*` in
-   `composer.json` → `drupal`): the "General" and "Review" sections. If the file does not
-   exist, work without a profile.
+4. Stack profiles, if any: first the project profiles listed in `stackProfiles` of
+   `.claude/taskflow.json` (paths from the repository root; they take priority over the
+   plugin profile), then the plugin profile
+   `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller passed `stack` or you
+   determined it yourself (for example, `drupal/core*` in
+   `composer.json` → `drupal`): from each file, the "General" and "Review" sections. A
+   missing file is skipped.
 5. Your memory: patterns, conventions, and known false positives of this project.
 
 Write reports in the language of the task description / the caller's prompt.
@@ -70,8 +76,9 @@ project files: you only report findings, the caller fixes them.
 
 ## Review checklist
 
-Project items come from `.claude/taskflow.md` (the "Review" section), stack items from the
-stack profile. Below are the general items for any project.
+Project items come from the project rules (`rules.review`, or the "Review" section of
+`.claude/taskflow.md`), stack items from the stack profiles. Below are the general items
+for any project.
 
 ### 1. Conformance to the task and the plan
 Every requirement of the task is met; there are no changes nobody asked for; deviations

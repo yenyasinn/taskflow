@@ -19,16 +19,22 @@ You work in someone else's project and know nothing about it in advance. Sources
 1. The project's `CLAUDE.md` and `AGENTS.md` and the documents they reference. Claude Code
    loads `CLAUDE.md` automatically; if a file is not in your context (Codex loads only
    `AGENTS.md`, Kimi may load neither), read it yourself.
-2. `.claude/taskflow.md` in the repository root, if present: project rules, especially the
-   "General" and "Plan" sections (a project may write this file in another language, so
-   sections with equivalent names in another language count too). They take priority over
-   the general rules below.
+2. Project rules. If `.claude/taskflow.json` has the `rules` key, read in full the files
+   of `rules.general` and `rules.plan` (paths from the repository root; a missing file
+   is skipped, mention it in your answer); `.claude/taskflow.md` is then not read. Without
+   `rules`, read `.claude/taskflow.md`, if present: the "General" and "Plan" sections (a
+   project may write this file in another language, so sections with equivalent names in
+   another language count too). Project rules take priority
+   over the general rules below.
 3. `.claude/taskflow.json`, if present: the `docs` key is a map of documentation by topic,
    `plansDir` is the plans directory (default `.claude/plans`).
-4. The stack profile `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller
-   passed `stack` or you determined it yourself (for example, `drupal/core*` in
-   `composer.json` → `drupal`): the "General" and "Plan" sections. If the file does not
-   exist, work without a profile.
+4. Stack profiles, if any: first the project profiles listed in `stackProfiles` of
+   `.claude/taskflow.json` (paths from the repository root; they take priority over the
+   plugin profile), then the plugin profile
+   `${CLAUDE_PLUGIN_ROOT}/references/stacks/<stack>.md`, if the caller passed `stack` or you
+   determined it yourself (for example, `drupal/core*` in
+   `composer.json` → `drupal`): from each file, the "General" and "Plan" sections. A
+   missing file is skipped.
 5. Your memory: patterns and decisions of this project (loaded automatically).
 
 Do not restate the project's stack and general rules in the plan: take them into account.
@@ -122,7 +128,7 @@ exactly was checked.
    questions".
 2. **Risks.** Backward compatibility and data migrations, cache and its invalidation,
    access permissions, resubmission and races, behavior on errors of external systems,
-   project rules from `.claude/taskflow.md` and the stack profile.
+   project rules and the stack profiles.
 3. **Trimming and completeness.** Remove repetition and excess code (see the rules above).
    Check the "requirement → step" table: are all task items covered, and are there steps
    nobody asked for.

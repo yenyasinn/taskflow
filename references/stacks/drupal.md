@@ -1,7 +1,7 @@
 # Stack profile: Drupal 10/11
 
-General rules for Drupal projects. The rules of a specific project (`CLAUDE.md`,
-`.claude/taskflow.md`) take precedence over this profile.
+General rules for Drupal projects. The rules of a specific project (`CLAUDE.md`, its rule
+files and stack profiles from `.claude/taskflow.json`) take precedence over this profile.
 
 ## General
 

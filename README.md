@@ -11,7 +11,7 @@ implementation → tests → linters → agent code review, repeated until it is
 commits → push and merge request → issue status labels.
 
 The instructions are written in English; the skill talks to the user in the user's language,
-and project rules in `.claude/taskflow.md` may be written in any language.
+and project rules may be written in any language.
 
 ## Contents
 
@@ -27,26 +27,110 @@ and project rules in `.claude/taskflow.md` may be written in any language.
 | `agents/test-writer.md` | `taskflow:test-writer` | role file for a subagent | plugin agent | unit and integration tests |
 | `hooks/` | — | — | — | linters after each edit, before each reply, and on demand |
 | `references/config.md` | — | — | — | project settings schema |
-| `references/stacks/drupal.md` | — | — | — | Drupal rules for planning, review and tests |
+| `references/stacks/drupal.md` | — | — | — | Drupal rules for planning, implementation, review and tests |
 | `examples/drupal/` | — | — | — | example settings for a Drupal project |
 
 ## How the plugin learns about a project
 
 The plugin itself knows nothing about any project. Everything project-specific comes from
-two files in the repository (see [references/config.md](references/config.md)):
+files in the repository (see [references/config.md](references/config.md)):
 
 - `.claude/taskflow.json` — tracker and status labels, parent branch, branch/commit/MR
-  formats, plan approval mode, test and linter commands;
-- `.claude/taskflow.md` — project rules for the agents: what the plan must consider,
-  extra review checks, test conventions, reminders after the MR.
+  formats, plan approval mode, test and linter commands, and where the rules are;
+- project rule files by role, listed in `rules` (for example `.claude/taskflow/*.md`):
+  what the plan must consider, how to write the code, extra review checks, test
+  conventions, reminders after the MR; see "Extending the rules" below.
 
-The agents also read the project's `CLAUDE.md` and the stack profile from
-`references/stacks/`.
+The agents also read the project's `CLAUDE.md` and the stack profiles: the project's own
+(`stackProfiles`) and the plugin's from `references/stacks/`.
 
 Without these files the skill falls back to auto-detection (tracker and project from
 `origin`, parent branch from `origin/HEAD`, stack from `composer.json`), does not change
 issue statuses, and the lint checks are off. Run `/taskflow:init` in a project to create
 the files.
+
+## Extending the rules
+
+### Layers and priority
+
+Rules come in four layers; on a conflict the higher one wins:
+
+1. the project's `CLAUDE.md` and the documents it imports;
+2. project rules — the files of `rules` in `.claude/taskflow.json`;
+3. project stack profiles — the files of `stackProfiles`;
+4. the plugin stack profile `references/stacks/<stack>.md`, chosen by `stack`.
+
+### Keys of `.claude/taskflow.json`
+
+| Key | What it is | Example |
+|---|---|---|
+| `rules` | project rules by role: "role → list of files"; each file belongs to its role as a whole | `"review": [".claude/taskflow/review.md"]` |
+| `stackProfiles` | the project's own stack profiles: one file with the sections General, Plan, Implementation, Review, Tests | `[".claude/stacks/drupal.md"]` |
+| `stack` | the name of a profile in the plugin; cannot point to a project file | `"drupal"` → `references/stacks/drupal.md` |
+| `docs` | a map "topic → document": `tests`, `quality`, `workflow` and custom topics | `"tests": "docs/phpunit-test.md"` |
+
+Paths are relative to the repository root, a missing file is skipped.
+
+### Who reads what
+
+| Reader | `rules` | Stack profiles (sections) | `docs` |
+|---|---|---|---|
+| `develop`, implementation (step 4) | `general`, `implementation` | General, Implementation | `tests`, `quality`, `workflow` |
+| `develop`, plan step | `planReview` | — | — |
+| `develop`, after the MR | `afterMr` | — | — |
+| `plan-architect` | `general`, `plan` | General, Plan | every topic, custom ones too |
+| `code-reviewer` | `general`, `review` | General, Review | `tests` (when the diff has tests) |
+| `test-writer` | `general`, `tests` | General, Tests | `tests` (read in full) |
+
+A rule nobody reads is silently ignored, so choose the key by who must follow the rule.
+`docs` is no way to give a rule to the reviewer or the test writer: a custom topic is seen by
+`plan-architect` only.
+
+### Where to put a rule
+
+| The rule | Put it |
+|---|---|
+| for this project, every role | `rules.general` |
+| how to write the code | `rules.implementation`; to have the reviewer check it, also a line in `rules.review` or the rule in `general` |
+| what the plan must consider | `rules.plan` |
+| a project checklist item for review | `rules.review` |
+| project test specifics | `rules.tests`; how to write and run tests in general — `docs.tests` |
+| when the plan needs an independent review | `rules.planReview` |
+| a reminder after the merge request | `rules.afterMr` |
+| stack rules specific to this project | a section of a file in `stackProfiles` |
+| for every project on the stack | a section of `references/stacks/<stack>.md` in the plugin |
+
+Example:
+
+```json
+{
+  "stack": "drupal",
+  "stackProfiles": [".claude/stacks/drupal.md"],
+  "rules": {
+    "general": [".claude/taskflow/general.md"],
+    "plan": [".claude/taskflow/plan.md"],
+    "implementation": [".claude/taskflow/implementation.md"],
+    "review": [".claude/taskflow/review.md"],
+    "tests": [".claude/taskflow/tests.md"],
+    "planReview": [".claude/taskflow/plan-review.md"],
+    "afterMr": [".claude/taskflow/after-mr.md"]
+  }
+}
+```
+
+### `.claude/taskflow.md` (single file)
+
+Without `rules` the plugin reads the older single file `.claude/taskflow.md`, sectioned
+"General", "Plan", "Plan review is needed if", "Review", "Tests", "After MR" (names may be
+in another language). When `rules` is set, the file is not read. `/taskflow:init` offers
+to split it into role files.
+
+### A new stack
+
+A new stack for the plugin is a new file `references/stacks/<stack>.md` with the sections
+General, Plan, Implementation, Review and Tests, and `"stack": "<stack>"` in the project
+(or auto-detection in `skills/init` and the agents, if the stack can be recognized by a
+file in the repository).
 
 ## Installation
 

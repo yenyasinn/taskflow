@@ -1,14 +1,16 @@
 # Project settings for taskflow
 
 The plugin knows nothing about a specific project. Everything project-specific it takes
-from two optional files in the repository root:
+from optional files in the repository:
 
 | File | Used by | Contents |
 |---|---|---|
-| `.claude/taskflow.json` | skill and hooks | tracker, branches, commit and MR formats, test and linter commands |
-| `.claude/taskflow.md` | agents | project rules for planning, review and tests, in natural language |
+| `.claude/taskflow.json` | skill, agents and hooks | tracker, branches, commit and MR formats, test and linter commands, where the rules are |
+| rule files from `rules` (for example `.claude/taskflow/*.md`) | skill and agents | project rules by role, in natural language |
+| project stack profiles from `stackProfiles` | skill and agents | the project's own stack rules, sectioned like a plugin profile |
+| `.claude/taskflow.md` | skill and agents | the older single-file form of the project rules, read only without `rules` |
 
-Both files can be generated with the `/taskflow:init` skill. If the files are missing,
+The files can be generated with the `/taskflow:init` skill. If the files are missing,
 the skill works with defaults and autodetection (below), and the code quality hooks are
 turned off.
 
@@ -41,6 +43,16 @@ All keys are optional.
   },
   "plansDir": ".claude/plans",
   "planApproval": "always",
+  "rules": {
+    "general": [".claude/taskflow/general.md"],
+    "plan": [".claude/taskflow/plan.md"],
+    "implementation": [".claude/taskflow/implementation.md"],
+    "review": [".claude/taskflow/review.md"],
+    "tests": [".claude/taskflow/tests.md"],
+    "planReview": [".claude/taskflow/plan-review.md"],
+    "afterMr": [".claude/taskflow/after-mr.md"]
+  },
+  "stackProfiles": [".claude/stacks/drupal.md"],
   "docs": {
     "tests": "docs/phpunit-test.md",
     "quality": "docs/code-quality.md",
@@ -67,6 +79,14 @@ All keys are optional.
   `drupal` exists). Detected automatically by default: `drupal/core` or
   `drupal/core-recommended` in `composer.json` → `drupal`. If there is no profile, agents
   follow the general rules.
+- **`stackProfiles`** — the project's own stack profiles: paths from the repository root.
+  A file is sectioned like a plugin profile (`General`, `Plan`, `Implementation`,
+  `Review`, `Tests`), and each reader takes "General" and its own section. Project profiles
+  add to the plugin profile from `stack` and take priority over it on a conflict. A missing
+  file is skipped.
+- **`rules`** — project rules by role (see "Project rules" below): a map "role → list of
+  files", paths from the repository root. When the key is set, `.claude/taskflow.md` is not
+  read.
 - **`tracker.type`** — `gitlab` (via the `gitlab` MCP), `github` (via `gh`) or `none`.
   Default: `github` if `origin` points to github.com; otherwise `gitlab` if the `gitlab`
   MCP is available in the session and points to the same host as `origin`; otherwise
@@ -155,20 +175,44 @@ you work in, without asking. Before working on a branch from someone else (for e
 external merge request) or in a repository you do not trust, check its
 `.claude/taskflow.json`.
 
-## `.claude/taskflow.md`
+## Project rules
 
-Free text. Agents read it in full, so keep it short and write only what is not in the
-project's `CLAUDE.md` and documentation. A project may write this file in its own language
-and use equivalent section names in that language. Recommended sections (any can be
-omitted):
+Free text in natural language, in any language. Agents read the files in full, so keep
+them short and write only what is not in the project's `CLAUDE.md` and documentation.
 
-- `## General` — rules that matter for any task (for example, "several sites on one
-  codebase: check every change for all of them").
-- `## Plan` — what the planning agent must take into account.
-- `## Plan review is needed if` — additional signs of a non-trivial task.
-- `## Review` — project items for the reviewer's checklist (log format, cache
-  conventions…).
-- `## Tests` — project test specifics, if they are not in `docs.tests`.
-- `## After MR` — what to remind the user of after the MR is created.
+### `rules` in `.claude/taskflow.json`
+
+Each key is a role, the value is a list of files. A file belongs to its role as a whole and
+has no required sections. Any key can be omitted.
+
+| Key | Read by | Contents |
+|---|---|---|
+| `general` | everyone: the skill and all agents | rules that matter for any task (for example, "several sites on one codebase: check every change for all of them") |
+| `plan` | `plan-architect` | what the plan must take into account |
+| `implementation` | the `develop` skill, implementation step | how to write the code |
+| `review` | `code-reviewer` | project items for the reviewer's checklist (log format, cache conventions…) |
+| `tests` | `test-writer` | project test specifics, if they are not in `docs.tests` |
+| `planReview` | the `develop` skill | additional signs of a non-trivial task that needs an independent plan review |
+| `afterMr` | the `develop` skill | what to remind the user of after the MR is created |
+
+A rule the implementer follows and the reviewer checks goes in `implementation` and is
+named in `review` ("check the `implementation` rules in the diff"), or goes in `general`.
+
+Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profile.
+
+### `.claude/taskflow.md` (single file)
+
+Read only when `rules` is not set: older projects keep working unchanged. One file with
+sections; each reader takes "General" and its own section. A project may use equivalent
+section names in its own language. Sections (any can be omitted):
+
+- `## General` — for everyone;
+- `## Plan` — `plan-architect`;
+- `## Plan review is needed if` — the `develop` skill;
+- `## Review` — `code-reviewer`;
+- `## Tests` — `test-writer`;
+- `## After MR` — the `develop` skill.
+
+At the implementation step the skill reads the whole file.
 
 An example for a Drupal project is `examples/drupal/` in the plugin repository.
