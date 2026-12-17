@@ -22,7 +22,10 @@ named like their keys and listed in the
 If the files already exist, do not overwrite them: show what you propose to change and edit
 surgically after the user agrees. If the project has the single-file `.claude/taskflow.md`
 and no `rules`, offer to split it into role files (its sections map to the `rules` keys as in
-`config.md`) and delete it after the split. While studying the project, change nothing in it.
+`config.md`) and delete it after the split. If `rules` has keys of taskflow 0.4–0.5 (`plan`,
+`review`, `tests`, `planReview`, `afterMr`), offer to rename them and their files
+(`plan-architect`, `code-reviewer`, `test-writer`, `plan-review`, `after-mr`): the old keys
+are no longer read. While studying the project, change nothing in it.
 
 ## Step 1: Study the project
 
@@ -61,7 +64,8 @@ Gather facts, inventing nothing:
 
 Draft both files:
 - in the JSON include only keys that differ from the defaults or were determined from
-  facts; do not include `quality` if you did not find real linter commands;
+  facts; do not include `quality` if you found neither real linter commands nor checks for
+  `quality.checks`;
 - in the rule files write only rules that are not in `CLAUDE.md` and the project
   documentation, each in the file of the role that must follow it (table in `config.md`).
   If there are no rules, create no files and leave `rules` out.
@@ -72,6 +76,9 @@ Check that the commands run, **without changing the project or touching data**:
 - `quality.fix` — on a copy of a file in a temporary directory (`mktemp -d`), not on a project
   file: auto-fix rewrites the file. If the tool does not accept files outside the
   project, limit yourself to a version check (`--version`);
+- `quality.checks` — a check with files on one existing file from its `include`; a
+  whole-project check (`files: false`) only if the command only reads (a validator, a
+  spell checker), otherwise limit yourself to a version check;
 - `tests.command` — only on a single unit (Unit) test or with a test list without
   running (for example, `--list-tests` in PHPUnit). Do not run tests that work with
   a database or a live site (Kernel/Functional/ExistingSite and the like): they may

@@ -31,8 +31,8 @@ Before writing tests, you MUST learn the project's conventions:
    `.claude/taskflow.json` (paths from the repository root; they take priority over the
    plugin profiles), then the plugin profiles
    `${CLAUDE_PLUGIN_ROOT}/references/stacks/<name>.md`, one for each stack the caller passed
-   in `stack` (one name or a list such as `drupal, js`; earlier ones take priority) or you
-   determined yourself: from each file, the "General" and "Tests" sections. A
+   in `stack` (one name or a list such as `drupal, js`; earlier ones take priority), else
+   in `stack` of `.claude/taskflow.json`, else the ones you determined yourself: from each file, the "General" and "Tests" sections. A
    missing file is skipped.
 4. The index of your memory: it collects the test pitfalls of this project.
 

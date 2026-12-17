@@ -32,8 +32,8 @@ You work in someone else's project and know nothing about it in advance. Sources
    `.claude/taskflow.json` (paths from the repository root; they take priority over the
    plugin profiles), then the plugin profiles
    `${CLAUDE_PLUGIN_ROOT}/references/stacks/<name>.md`, one for each stack the caller passed
-   in `stack` (one name or a list such as `drupal, js`; earlier ones take priority) or you
-   determined yourself (for example, `drupal/core*` in
+   in `stack` (one name or a list such as `drupal, js`; earlier ones take priority), else
+   in `stack` of `.claude/taskflow.json`, else the ones you determined yourself (for example, `drupal/core*` in
    `composer.json` → `drupal`): from each file, the "General" and "Plan" sections. A
    missing file is skipped.
 5. Your memory: patterns and decisions of this project (loaded automatically).

@@ -21,6 +21,7 @@
   "rules": {
     "general": [".claude/taskflow/general.md"],
     "plan-architect": [".claude/taskflow/plan-architect.md"],
+    "implementation": [".claude/taskflow/implementation.md"],
     "code-reviewer": [".claude/taskflow/code-reviewer.md"],
     "test-writer": [".claude/taskflow/test-writer.md"],
     "plan-review": [".claude/taskflow/plan-review.md"],

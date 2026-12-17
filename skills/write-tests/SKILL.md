@@ -33,7 +33,7 @@ these, in any order:
 ## Step 2: Scope
 
 1. Find the repository and read the settings as in step 0 of `<root>/skills/develop/SKILL.md`
-   (items 0–2): `<stack>`, `<plansDir>`, the parent branch, `tests.command`.
+   (items 0–3): `<stack>`, `<plansDir>`, the parent branch, `tests.command`.
 2. If no paths were given, determine the range exactly as in step 2 of
    `<root>/skills/review-code/SKILL.md` (branch against its parent, or uncommitted changes on the
    parent branch) and collect new files with `git ls-files --others --exclude-standard`.

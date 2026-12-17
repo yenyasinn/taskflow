@@ -35,7 +35,7 @@ The arguments are `$ARGUMENTS` (in Codex and Kimi — the text after the skill n
 ## Step 2: Context
 
 1. Find the repository and read the settings as in step 0 of `<root>/skills/develop/SKILL.md`
-   (items 0–2): `<tracker>`, `<project>`, `<stack>`, `<plansDir>`.
+   (items 0–3): `<tracker>`, `<project>`, `<stack>`, `<plansDir>`.
 2. For draft and review with an issue number or URL, load the task as in step 1 of the
    develop skill. Do not change its status.
 3. Draft only: the branch. If the current branch is not the parent branch (`git.parentBranch`

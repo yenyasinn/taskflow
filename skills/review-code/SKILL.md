@@ -34,7 +34,7 @@ these, in any order:
 ## Step 2: Scope
 
 1. Find the repository and read the settings as in step 0 of `<root>/skills/develop/SKILL.md`
-   (items 0–2): `<stack>`, `<plansDir>`, the parent branch.
+   (items 0–3): `<stack>`, `<plansDir>`, the parent branch.
 2. If no range and no paths were given:
    - parent `<parent>`: `git config branch.$(git branch --show-current).parentBranch`,
      otherwise `git.parentBranch` or the default from step 0;
