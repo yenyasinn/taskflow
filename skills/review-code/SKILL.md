@@ -1,5 +1,5 @@
 ---
-name: "code-reviewer"
+name: "review-code"
 description: "Quick start of the code-reviewer agent outside the full cycle: review the current branch against its parent (including uncommitted and new files), a commit range or specific files, and show the full report. Changes nothing in the code."
 ---
 
@@ -12,7 +12,7 @@ report: it does not fix findings on its own and does not commit.
 
 `<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
 `${CLAUDE_PLUGIN_ROOT}`, `<root>` is the directory two levels above this file
-(`<root>/skills/code-reviewer/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
+(`<root>/skills/review-code/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
 
 "Start the role agent", "lighter model" and "continue the same agent" mean the same as in the
 "Environment" table of `<root>/skills/develop/SKILL.md`: read that table (only it) before

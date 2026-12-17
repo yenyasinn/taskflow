@@ -1,5 +1,5 @@
 ---
-name: "test-writer"
+name: "write-tests"
 description: "Quick start of the test-writer agent outside the full cycle: write and run unit and integration tests for the changes of the current branch, a commit range or specific files, following the project's conventions."
 ---
 
@@ -13,7 +13,7 @@ and does not commit.
 
 `<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
 `${CLAUDE_PLUGIN_ROOT}`, `<root>` is the directory two levels above this file
-(`<root>/skills/test-writer/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
+(`<root>/skills/write-tests/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
 
 "Start the role agent" means the same as in the "Environment" table of
 `<root>/skills/develop/SKILL.md`: read that table (only it) before the first start.
@@ -35,7 +35,7 @@ these, in any order:
 1. Find the repository and read the settings as in step 0 of `<root>/skills/develop/SKILL.md`
    (items 0–2): `<stack>`, `<plansDir>`, the parent branch, `tests.command`.
 2. If no paths were given, determine the range exactly as in step 2 of
-   `<root>/skills/code-reviewer/SKILL.md` (branch against its parent, or uncommitted changes on the
+   `<root>/skills/review-code/SKILL.md` (branch against its parent, or uncommitted changes on the
    parent branch) and collect new files with `git ls-files --others --exclude-standard`.
 3. If there is nothing to test (no paths, an empty range and no new files), say so and stop.
    If the change contains no logic (templates, styles, translations, configuration,
