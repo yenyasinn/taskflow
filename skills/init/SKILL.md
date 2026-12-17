@@ -22,10 +22,7 @@ named like their keys and listed in the
 If the files already exist, do not overwrite them: show what you propose to change and edit
 surgically after the user agrees. If the project has the single-file `.claude/taskflow.md`
 and no `rules`, offer to split it into role files (its sections map to the `rules` keys as in
-`config.md`) and delete it after the split. If `rules` has keys of taskflow 0.4–0.5 (`plan`,
-`review`, `tests`, `planReview`, `afterMr`), offer to rename them and their files
-(`plan-architect`, `code-reviewer`, `test-writer`, `plan-review`, `after-mr`): the old keys
-are no longer read. While studying the project, change nothing in it.
+`config.md`) and delete it after the split. While studying the project, change nothing in it.
 
 ## Step 1: Study the project
 

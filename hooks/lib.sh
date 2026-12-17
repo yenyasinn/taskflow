@@ -125,8 +125,9 @@ load_config() {
         elif ((.command | type) == "string" and (.command | test("\\S"))) or ((.command | strings) and (.command | length) > 0) | not
           then "checks[\($i)].command must be a string or a non-empty array of strings"
         elif .files != false and (.command | type) == "string"
-             and (.command | test("[|;&#\n]")) and (.command | test("\\$[@*]") | not)
-          then "checks[\($i)].command chains commands or has a comment: put \"$@\" where the files go"
+             and (.command | gsub("[0-9]*[<>]&[0-9-]*|&>>?"; "") | test("[|;&#\n]"))
+             and (.command | test("\\$\\{?[@*]\\}?") | not)
+          then "checks[\($i)].command has |, ;, &, # or a line break: put \"$@\" where the files go"
         elif [.include, .exclude, .extensions | select(. != null) | strings | not] | any
           then "checks[\($i)]: include, exclude and extensions must be arrays of strings"
         elif [.files, .onEdit | select(. != null) | type != "boolean"] | any
@@ -246,7 +247,7 @@ is_covered() {
 # are passed to the command; "false": the command checks the whole project)
 # and CHECK_ON_EDIT ("true": also after each file edit). A string command runs
 # through bash -c with the files as its positional arguments: a string that
-# names "$@" or "$*" places them itself (e.g. in a pipeline), any other string
+# names "$@" or "$*" (also as ${@}, ${*}) places them itself (e.g. in a pipeline), any other string
 # gets "$@" appended at its end.
 read_check() {
   local i="$1" line
@@ -258,7 +259,7 @@ read_check() {
   if [ "$(jq -r ".quality.checks[$i].command | type" "$CONFIG")" = "string" ]; then
     line=$(jq -r ".quality.checks[$i].command" "$CONFIG")
     case "$line" in
-      *'$@'* | *'$*'*) ;;
+      *'$@'* | *'$*'* | *'${@}'* | *'${*}'*) ;;
       *) line="$line \"\$@\"" ;;
     esac
     CMD=(bash -c "$line" taskflow-check)

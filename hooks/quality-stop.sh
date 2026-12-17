@@ -46,6 +46,10 @@ if [ "$(cat "$sdir/blocked" 2>/dev/null)" = "$hash" ]; then
   exit 0
 fi
 
+# Only whole-project checks failed for this state and the user was told: their
+# result cannot change until the files or the configuration do.
+[ "$(cat "$sdir/project" 2>/dev/null)" = "$hash" ] && exit 0
+
 report=$(check_files "${files[@]}"); rc=$?
 
 if [ "$rc" -eq "$RC_OK" ]; then
@@ -56,7 +60,6 @@ if [ "$rc" -eq "$RC_PROJECT" ]; then
   # Only whole-project checks failed. Their violations may predate the session or
   # sit in files it did not touch, so blocking would push the agent to fix
   # unrelated code. Tell the user once per file state instead.
-  [ "$(cat "$sdir/project" 2>/dev/null)" = "$hash" ] && exit 0
   echo "$hash" >"$sdir/project"
   jq -n --arg m "taskflow: a whole-project check failed; the violations may be outside the edited files. $(echo "$report" | head -3 | tr '\n' ' ')" \
     '{systemMessage: $m}'

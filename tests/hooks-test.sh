@@ -356,6 +356,8 @@ file_hook "$REPO/docs/p.md" ck
 stop_hook false ck; check "failed project check is reported, not blocking" 0 $? "whole-project check failed"
 stop_hook false ck; check_absent "failed project check is reported once per state" "whole-project check failed"
 grep -q "args=0" bin/project.args && pass "project check gets no file arguments" || fail "project check got files"
+: >bin/project.args
+stop_hook false ck; [ -s bin/project.args ] && fail "unchanged project failure re-checked" || pass "unchanged project failure not re-checked"
 manual docs/ok.md; check "manual check: only a project check failed, exit 4" 4 $? "violations may be outside"
 manual src/clean.php; check "project check skipped without its files" 0 $? "passed"
 rm -f docs/p.md
@@ -421,6 +423,24 @@ stop_hook false st; check "stop passes after the fix" 0 $?
 stop_hook false st; [ -s bin/spell.args ] && fail "unchanged state re-checked" || pass "unchanged state not re-checked"
 echo '{"strict":true}' >cfg.json
 stop_hook false st; [ -s bin/spell.args ] && pass "editing the check config re-checks" || fail "check config change ignored"
+config '{"quality":{"runner":"local","checks":[{"name":"r","command":"./bin/spell 2>&1","include":["docs/*"]}]}}'
+: >bin/spell.args
+manual docs/ok.md; check "a redirection like 2>&1 is not a chain" 0 $? "passed"
+grep -qx "docs/ok.md" bin/spell.args && pass "files appended after a redirection" || fail "files missing after a redirection"
+config '{"quality":{"runner":"local","checks":[{"name":"b","command":"./bin/spell ${@} | cat","include":["docs/*"]}]}}'
+: >bin/spell.args
+manual docs/ok.md; check "\${@} is accepted as the files" 0 $? "passed"
+[ "$(grep -cx "docs/ok.md" bin/spell.args)" = 1 ] && pass "\${@} gets the files once" || fail "files passed $(grep -cx docs/ok.md bin/spell.args) times"
+config '{"quality":{"runner":"local","checks":[{"name":"p","command":"./bin/project | cat","include":["docs/*"],"files":false}]}}'
+: >bin/project.args
+manual docs/ok.md; check "whole-project string with a pipe is valid" 0 $? "passed"
+grep -q "args=0" bin/project.args && pass "whole-project string gets no files" || fail "whole-project string got files"
+config '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/lint"],"checks":[{"name":"p","command":["./bin/project"],"include":["src/*","docs/*"],"files":false}]}}'
+echo BAD >src/mix.php; echo PROJBAD >docs/mix.md
+manual src/mix.php; check "lint violation with a red project check: exit 1" 1 $? "whole-project check failed"
+config '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/missing"],"checks":[{"name":"p","command":["./bin/project"],"include":["src/*"],"files":false}]}}'
+manual src/mix.php; check "unavailable tool with a red project check: exit 4" 4 $? "whole-project check failed"
+rm -f src/mix.php docs/mix.md
 REPO="$MAIN_REPO"; cd "$REPO" || exit 1
 
 echo "== ddev runner (fake ddev)"

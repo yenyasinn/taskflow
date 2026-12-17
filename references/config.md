@@ -167,8 +167,8 @@ All keys are optional.
       through `bash -c`, so `&&`, `|` and variables work. The files are its positional
       arguments: put `"$@"` where they go (`set -o pipefail; cspell "$@" | grep -v
       Warning`); a string without `"$@"` gets it appended at the end, and a string that
-      chains commands (`|`, `;`, `&`, `#`) without `"$@"` is a configuration error, so the
-      files never reach the wrong command. In a pipeline the exit code is the last
+      chains commands (`|`, `;`, `&` other than a redirection like `2>&1`, `#`) without
+      `"$@"` is a configuration error, so the files never reach the wrong command. In a pipeline the exit code is the last
       command's unless the string sets `pipefail`. The command runs through `runner` like
       the other commands, so do not prefix `ddev exec`;
     - `include`, `exclude`, `extensions` — its own filters with the same syntax and
@@ -191,10 +191,12 @@ All keys are optional.
   may also be one string); a wrong type, an unknown `runner`/`fixScope` value, a malformed
   `checks` entry or invalid JSON is a configuration error: the checks are disabled, the hook
   reports it and the manual script exits with code 3. File paths are appended at the end of
-  the commands. Any of the three commands and `checks` can be omitted.
+  the commands (a string `checks` command gets them where it names `"$@"`). Any of the
+  three commands and `checks` can be omitted.
   At the end of a reply the hook checks only the files that the session edited (Claude Code
   Edit/Write/MultiEdit, Codex `apply_patch`, Kimi file tools): the developer's permanent
-  uncommitted files are not checked. It blocks again only after the files changed: if the
+  uncommitted files are not checked. A whole-project check from `checks` is the exception:
+  it sees the whole tree and only reports. It blocks again only after the files changed: if the
   agent made no changes since the last report, the user gets a one-time message instead,
   so old violations do not cause a loop. Changes to `.claude/taskflow.json` and to the
   tools' rule files (files named in the command arguments, e.g. `--standard=phpcs.xml`,
@@ -234,11 +236,6 @@ has no required sections. Any key can be omitted. Name a file after its key
 
 A rule the implementer follows and the reviewer checks goes in `implementation` and is
 named in `code-reviewer` ("check the `implementation` rules in the diff"), or goes in `general`.
-
-In taskflow 0.4–0.5 the keys `plan-architect`, `code-reviewer`, `test-writer`,
-`plan-review` and `after-mr` were called `plan`, `review`, `tests`, `planReview` and
-`afterMr`. Rename them (and, for consistency, the files); the `develop` skill and `init`
-point out the old keys.
 
 Priority on a conflict: `CLAUDE.md` → `rules` → `stackProfiles` → the plugin profiles (in
 the order of `stack`).

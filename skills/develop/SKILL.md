@@ -44,10 +44,7 @@ it is needed for tests, quality checks, review and commits.
    root); without `rules`, the
    sections of `.claude/taskflow.md`, if it exists ("General", "Plan", …, possibly with
    equivalent names in another language). Below, "project rules `<key>`" means the files of
-   `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. If
-   `rules` has keys of taskflow 0.4–0.5 (`plan`, `review`, `tests`, `planReview`,
-   `afterMr`), they are no longer read: tell the user in one line to rename them
-   (`plan-architect`, `code-reviewer`, `test-writer`, `plan-review`, `after-mr`). The
+   `rules.<key>` or, without `rules`, the matching section of `.claude/taskflow.md`. The
    schema and defaults are in `<root>/references/config.md`; read it if some key is unclear
    or there are no settings.
 2. Determine values missing from the settings yourself and do not ask the user:
