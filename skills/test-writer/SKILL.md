@@ -35,7 +35,7 @@ these, in any order:
 1. Find the repository and read the settings as in step 0 of `<root>/skills/develop/SKILL.md`
    (items 0–2): `<stack>`, `<plansDir>`, the parent branch, `tests.command`.
 2. If no paths were given, determine the range exactly as in step 2 of
-   `<root>/skills/review/SKILL.md` (branch against its parent, or uncommitted changes on the
+   `<root>/skills/code-reviewer/SKILL.md` (branch against its parent, or uncommitted changes on the
    parent branch) and collect new files with `git ls-files --others --exclude-standard`.
 3. If there is nothing to test (no paths, an empty range and no new files), say so and stop.
    If the change contains no logic (templates, styles, translations, configuration,

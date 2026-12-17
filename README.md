@@ -19,8 +19,8 @@ and project rules may be written in any language.
 |---|---|---|---|---|
 | `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | the full task cycle |
 | `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | creates the project settings |
-| `skills/plan` | `/taskflow:plan` | `$taskflow:plan` | `/skill:taskflow:plan` | quick start of `plan-architect`: draft, review, revise, fix-up |
-| `skills/review` | `/taskflow:review` | `$taskflow:review` | `/skill:taskflow:review` | quick start of `code-reviewer` on the current changes |
+| `skills/plan-architect` | `/taskflow:plan-architect` | `$taskflow:plan-architect` | `/skill:taskflow:plan-architect` | quick start of `plan-architect`: draft, review, revise, fix-up |
+| `skills/code-reviewer` | `/taskflow:code-reviewer` | `$taskflow:code-reviewer` | `/skill:taskflow:code-reviewer` | quick start of `code-reviewer` on the current changes |
 | `skills/test-writer` | `/taskflow:test-writer` | `$taskflow:test-writer` | `/skill:taskflow:test-writer` | quick start of `test-writer` on the current changes |
 | `agents/plan-architect.md` | `taskflow:plan-architect` | role file for a subagent | plugin agent | plan: draft, review, revision, fix-up |
 | `agents/code-reviewer.md` | `taskflow:code-reviewer` | role file for a subagent | plugin agent | diff review, full or compact report |
@@ -166,13 +166,13 @@ GitLab requires the `gitlab` MCP server; GitHub requires the `gh` CLI.
 Each agent can also be started on its own, without the full cycle:
 
 ```
-/taskflow:plan 1234                     # draft a plan (issue, URL or text)
-/taskflow:plan review .claude/plans/x.md  # independent review of a plan
-/taskflow:plan revise .claude/plans/x.md  # apply the review findings
-/taskflow:review                        # branch vs parent + uncommitted + new files
-/taskflow:review light src/Foo.php      # lighter model, only these paths
-/taskflow:review main..HEAD 1234        # a commit range, against an issue
-/taskflow:test-writer                   # tests for the current changes
+/taskflow:plan-architect 1234                       # draft a plan (issue, URL or text)
+/taskflow:plan-architect review .claude/plans/x.md  # independent review of a plan
+/taskflow:plan-architect revise .claude/plans/x.md  # apply the review findings
+/taskflow:code-reviewer                             # branch vs parent + uncommitted + new files
+/taskflow:code-reviewer light src/Foo.php           # lighter model, only these paths
+/taskflow:code-reviewer main..HEAD 1234             # a commit range, against an issue
+/taskflow:test-writer                               # tests for the current changes
 /taskflow:test-writer src/Service/Export.php mock the HTTP client
 ```
 
@@ -186,7 +186,7 @@ codex plugin marketplace add <path to this repository>   # or: yenyasinn/taskflo
 codex plugin add taskflow@yenyasinn
 ```
 
-Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test-writer`).
+Then call the skill with `$taskflow:develop 1234` (or `$taskflow:init`, `$taskflow:plan-architect`, `$taskflow:code-reviewer`, `$taskflow:test-writer`).
 
 Differences from Claude Code:
 

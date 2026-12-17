@@ -1,5 +1,5 @@
 ---
-name: "plan"
+name: "plan-architect"
 description: "Quick start of the plan-architect agent outside the full cycle: draft an implementation plan for a task (issue number, URL or text), or review, revise or fix up an existing plan file. Does not create branches or change code."
 ---
 
@@ -12,7 +12,7 @@ result: it does not create branches, does not write code, does not change the tr
 
 `<root>` is the plugin root: `${CLAUDE_PLUGIN_ROOT}`. If the previous sentence shows a literal
 `${CLAUDE_PLUGIN_ROOT}`, `<root>` is the directory two levels above this file
-(`<root>/skills/plan/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
+(`<root>/skills/plan-architect/SKILL.md`); in Kimi that is `${KIMI_SKILL_DIR}/../..`.
 
 "Start the role agent", "lighter model" and "continue the same agent" mean the same as in the
 "Environment" table of `<root>/skills/develop/SKILL.md`: read that table (only it) before
@@ -60,7 +60,7 @@ Relay to the user what the agent returned, without retelling the whole plan:
   recommended options, the first step. Check that the plan file has a round log with three
   rounds; if not, say so;
 - review — the findings 🔴/🟡/🔵 and the `Summary` line; if there are 🔴/🟡, offer
-  `/taskflow:plan revise <path>`;
+  `/taskflow:plan-architect revise <path>`;
 - revise / fix-up — what was fixed, what was rejected and why, remaining questions.
 
 Mention in one line that the whole cycle (branch, implementation, tests, review, MR) is

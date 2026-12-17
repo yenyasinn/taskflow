@@ -19,8 +19,8 @@
 |---|---|---|---|---|
 | `skills/develop` | `/taskflow:develop` | `$taskflow:develop` | `/skill:taskflow:develop` | полный цикл задачи |
 | `skills/init` | `/taskflow:init` | `$taskflow:init` | `/skill:taskflow:init` | создаёт настройки проекта |
-| `skills/plan` | `/taskflow:plan` | `$taskflow:plan` | `/skill:taskflow:plan` | быстрый запуск `plan-architect`: черновик, ревью, доработка, дополнение |
-| `skills/review` | `/taskflow:review` | `$taskflow:review` | `/skill:taskflow:review` | быстрый запуск `code-reviewer` на текущих изменениях |
+| `skills/plan-architect` | `/taskflow:plan-architect` | `$taskflow:plan-architect` | `/skill:taskflow:plan-architect` | быстрый запуск `plan-architect`: черновик, ревью, доработка, дополнение |
+| `skills/code-reviewer` | `/taskflow:code-reviewer` | `$taskflow:code-reviewer` | `/skill:taskflow:code-reviewer` | быстрый запуск `code-reviewer` на текущих изменениях |
 | `skills/test-writer` | `/taskflow:test-writer` | `$taskflow:test-writer` | `/skill:taskflow:test-writer` | быстрый запуск `test-writer` на текущих изменениях |
 | `agents/plan-architect.md` | `taskflow:plan-architect` | файл роли для субагента | агент плагина | план: составление, рецензия, доработка, исправление |
 | `agents/code-reviewer.md` | `taskflow:code-reviewer` | файл роли для субагента | агент плагина | ревью диффа, полный и компактный отчёт |
@@ -163,13 +163,13 @@ claude plugin install taskflow@yenyasinn --scope user
 Каждого агента можно запустить и отдельно, без полного цикла:
 
 ```
-/taskflow:plan 1234                     # черновик плана (задача, URL или текст)
-/taskflow:plan review .claude/plans/x.md  # независимое ревью плана
-/taskflow:plan revise .claude/plans/x.md  # доработка плана по замечаниям
-/taskflow:review                        # ветка против родителя + незакоммиченное + новые файлы
-/taskflow:review light src/Foo.php      # лёгкая модель, только эти пути
-/taskflow:review main..HEAD 1234        # диапазон коммитов, сверка с задачей
-/taskflow:test-writer                   # тесты для текущих изменений
+/taskflow:plan-architect 1234                       # черновик плана (задача, URL или текст)
+/taskflow:plan-architect review .claude/plans/x.md  # независимое ревью плана
+/taskflow:plan-architect revise .claude/plans/x.md  # доработка плана по замечаниям
+/taskflow:code-reviewer                             # ветка против родителя + незакоммиченное + новые файлы
+/taskflow:code-reviewer light src/Foo.php           # лёгкая модель, только эти пути
+/taskflow:code-reviewer main..HEAD 1234             # диапазон коммитов, сверка с задачей
+/taskflow:test-writer                               # тесты для текущих изменений
 /taskflow:test-writer src/Service/Export.php замокать HTTP-клиент
 ```
 
@@ -183,7 +183,7 @@ codex plugin marketplace add <путь к этому репозиторию>   #
 codex plugin add taskflow@yenyasinn
 ```
 
-Скилл вызывается как `$taskflow:develop 1234` (или `$taskflow:init`, `$taskflow:plan`, `$taskflow:review`, `$taskflow:test-writer`).
+Скилл вызывается как `$taskflow:develop 1234` (или `$taskflow:init`, `$taskflow:plan-architect`, `$taskflow:code-reviewer`, `$taskflow:test-writer`).
 
 Отличия от Claude Code:
 
