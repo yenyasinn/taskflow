@@ -196,7 +196,7 @@ All keys are optional.
   At the end of a reply the hook checks only the files that the session edited (Claude Code
   Edit/Write/MultiEdit, Codex `apply_patch`, Kimi file tools): the developer's permanent
   uncommitted files are not checked. A whole-project check from `checks` is the exception:
-  it sees the whole tree and only reports. It blocks again only after the files changed: if the
+  it sees the whole tree and only reports. The hook blocks again only after the files changed: if the
   agent made no changes since the last report, the user gets a one-time message instead,
   so old violations do not cause a loop. Changes to `.claude/taskflow.json` and to the
   tools' rule files (files named in the command arguments, e.g. `--standard=phpcs.xml`,

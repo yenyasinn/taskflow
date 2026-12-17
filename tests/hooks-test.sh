@@ -440,6 +440,15 @@ echo BAD >src/mix.php; echo PROJBAD >docs/mix.md
 manual src/mix.php; check "lint violation with a red project check: exit 1" 1 $? "whole-project check failed"
 config '{"quality":{"runner":"local","include":["src/*"],"lint":["./bin/missing"],"checks":[{"name":"p","command":["./bin/project"],"include":["src/*"],"files":false}]}}'
 manual src/mix.php; check "unavailable tool with a red project check: exit 4" 4 $? "whole-project check failed"
+mkdir -p "$TMP/pb"
+config '{"quality":{"runner":"local","include":["src/*"],"lint":["toolx"],"checks":[{"name":"p","command":["./bin/project"],"include":["src/*"],"files":false}]}}'
+echo BAD >src/back.php; echo PROJBAD >docs/back.md
+file_hook "$REPO/src/back.php" back
+PATH="$TMP/pb:$PATH" stop_hook false back; check "unavailable tool with a red project check: reported" 0 $? "whole-project check failed"
+PATH="$TMP/pb:$PATH" stop_hook false back; check_absent "mixed state reported once" "whole-project check failed"
+cp bin/lint "$TMP/pb/toolx"
+PATH="$TMP/pb:$PATH" stop_hook false back; check "tool back with unchanged files: re-checked and blocks" 2 $? "BAD found"
+rm -f src/back.php docs/back.md
 rm -f src/mix.php docs/mix.md
 REPO="$MAIN_REPO"; cd "$REPO" || exit 1
 
