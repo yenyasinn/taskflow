@@ -13,6 +13,14 @@ commits → push and merge request → issue status labels.
 The instructions are written in English; the skill talks to the user in the user's language,
 and project rules may be written in any language.
 
+## Workflow
+
+![develop skill workflow](docs/develop-workflow.svg)
+
+On the left are the steps of the `develop` skill, performed by the main agent; on the right,
+in blue, are the subagents. The arrows show what the main agent passes to a subagent and what
+it gets back.
+
 ## Contents
 
 | Component | Claude Code | Codex | Kimi Code | Purpose |
