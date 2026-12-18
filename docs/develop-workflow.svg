@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="1116" viewBox="0 0 980 1116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title>develop skill workflow</title>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#333"/></marker>
+<style>
+.t{font-size:17px;fill:#111;text-anchor:middle}
+.s{font-size:13.5px;fill:#555;text-anchor:middle}
+.h{font-size:15px;font-weight:600;fill:#333;text-anchor:middle;letter-spacing:.5px}
+.l{font-size:12.5px;fill:#444;text-anchor:middle}
+.g{font-size:14px;fill:#222}
+.a{stroke:#333;stroke-width:1.5}
+.d{stroke-dasharray:5 4}
+</style>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="246.0" y="40" class="h">develop skill</text>
+<text x="786.0" y="40" class="h">Subagents</text>
+<rect x="56" y="64" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="88.0" class="t">0. Project settings</text>
+<text x="246.0" y="112.0" class="s">taskflow.json, role rules</text>
+<line x1="246.0" y1="120" x2="246.0" y2="142" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="144" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="168.0" class="t">1. Get the task</text>
+<text x="246.0" y="192.0" class="s">GitLab MCP / gh</text>
+<line x1="246.0" y1="200" x2="246.0" y2="222" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="224" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="248.0" class="t">2. Branch</text>
+<text x="246.0" y="272.0" class="s">from parent branch, merge-base</text>
+<line x1="246.0" y1="280" x2="246.0" y2="302" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="304" width="380" height="272" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="426.0" class="t">3. Plan and approval</text>
+<text x="246.0" y="450.0" class="s">plan format check</text>
+<text x="246.0" y="470.0" class="s">AskUserQuestion per planApproval</text>
+<rect x="636" y="304" width="300" height="76" rx="6" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/>
+<text x="786.0" y="338.0" class="t">plan-architect · draft</text>
+<text x="786.0" y="362.0" class="s">opus · 3 self-check rounds</text>
+<line x1="436" y1="333.0" x2="634" y2="333.0" class="a" marker-end="url(#ah)"/>
+<line x1="636" y1="351.0" x2="438" y2="351.0" class="a" marker-end="url(#ah)"/>
+<text x="536.0" y="326.0" class="l">task, branch</text>
+<text x="536.0" y="370.0" class="l">plan, open questions</text>
+<rect x="636" y="402" width="300" height="76" rx="6" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/>
+<text x="786.0" y="436.0" class="t">plan-architect · review</text>
+<text x="786.0" y="460.0" class="s">sonnet · non-trivial tasks only</text>
+<line x1="436" y1="431.0" x2="634" y2="431.0" class="a" marker-end="url(#ah)"/>
+<line x1="636" y1="449.0" x2="438" y2="449.0" class="a" marker-end="url(#ah)"/>
+<text x="536.0" y="424.0" class="l">task, plan path</text>
+<text x="536.0" y="468.0" class="l">findings</text>
+<rect x="636" y="500" width="300" height="76" rx="6" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/>
+<text x="786.0" y="534.0" class="t">plan-architect · revise</text>
+<text x="786.0" y="558.0" class="s">opus · up to 2 review rounds</text>
+<line x1="436" y1="529.0" x2="634" y2="529.0" class="a" marker-end="url(#ah)"/>
+<line x1="636" y1="547.0" x2="438" y2="547.0" class="a" marker-end="url(#ah)"/>
+<text x="536.0" y="522.0" class="l">findings</text>
+<text x="536.0" y="566.0" class="l">revised plan</text>
+<line x1="246.0" y1="576" x2="246.0" y2="598" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="600" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="624.0" class="t">4. Implementation</text>
+<text x="246.0" y="648.0" class="s">linter hooks after each edit</text>
+<line x1="246.0" y1="656" x2="246.0" y2="678" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="680" width="380" height="84" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="718.0" class="t">5. Tests</text>
+<text x="246.0" y="742.0" class="s">always when logic changes</text>
+<rect x="636" y="680" width="300" height="84" rx="6" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/>
+<text x="786.0" y="718.0" class="t">test-writer</text>
+<text x="786.0" y="742.0" class="s">sonnet</text>
+<line x1="436" y1="713.0" x2="634" y2="713.0" class="a" marker-end="url(#ah)"/>
+<line x1="636" y1="731.0" x2="438" y2="731.0" class="a" marker-end="url(#ah)"/>
+<text x="536.0" y="706.0" class="l">plan, diff, new files</text>
+<text x="536.0" y="750.0" class="l">tests, discrepancies</text>
+<line x1="246.0" y1="764" x2="246.0" y2="786" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="788" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="812.0" class="t">6. Run tests and linters</text>
+<text x="246.0" y="836.0" class="s">tests.command, quality-check.sh</text>
+<line x1="246.0" y1="844" x2="246.0" y2="866" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="868" width="380" height="96" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="912.0" class="t">7. Code review</text>
+<text x="246.0" y="936.0" class="s">loop until clean</text>
+<rect x="636" y="868" width="300" height="96" rx="6" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/>
+<text x="786.0" y="902.0" class="t">code-reviewer</text>
+<text x="786.0" y="926.0" class="s">opus (sonnet for small changes)</text>
+<text x="786.0" y="946.0" class="s">repeat via SendMessage, up to 3 runs</text>
+<line x1="436" y1="907.0" x2="634" y2="907.0" class="a" marker-end="url(#ah)"/>
+<line x1="636" y1="925.0" x2="438" y2="925.0" class="a" marker-end="url(#ah)"/>
+<text x="536.0" y="900.0" class="l">diff, format: compact</text>
+<text x="536.0" y="944.0" class="l">findings C / W / M / S</text>
+<line x1="246.0" y1="964" x2="246.0" y2="986" class="a" marker-end="url(#ah)"/>
+<rect x="56" y="988" width="380" height="56" rx="6" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="246.0" y="1012.0" class="t">8. Commit, push, MR</text>
+<text x="246.0" y="1036.0" class="s">task status → Review</text>
+<path d="M56 916.0 H30 V816.0 H54" class="a d" fill="none" marker-end="url(#ah)"/>
+<text transform="translate(22 866.0) rotate(-90)" class="l">fixes</text>
+<rect x="56" y="1076" width="18" height="14" rx="3" fill="#ffffff" stroke="#222" stroke-width="1.5"/><text x="82" y="1088" class="g">main agent</text>
+<rect x="226" y="1076" width="18" height="14" rx="3" fill="#dae8fc" stroke="#2c5aa0" stroke-width="1.5"/><text x="252" y="1088" class="g">subagent</text>
+</svg>
